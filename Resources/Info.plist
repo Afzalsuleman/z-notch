@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.perch.app</string>
+  <key>CFBundleName</key><string>Z Notch</string>
+  <key>CFBundleDisplayName</key><string>Z Notch</string>
+  <key>CFBundleExecutable</key><string>ZNotch</string>
+  <key>CFBundleIconFile</key><string>ZNotch</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.13.0</string>
+  <key>CFBundleVersion</key><string>17</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Z Notch shows your events and adds the ones you create in it.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Z Notch shows reminders that are due and lets you complete them.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Z Notch shows the song, its position and cover, and plays, pauses, seeks and skips in Music and Spotify. In your terminal it opens the tab where Claude or Copilot waits for you.</string>
+</dict></plist>
