@@ -1,6 +1,6 @@
 # Z Notch
 
-<a href="https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.zip"><img src="docs/download.svg" width="320" alt="Download Z Notch for Mac"></a>
+<a href="https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.dmg"><img src="docs/download.svg" width="320" alt="Download Z Notch for Mac"></a>
 
 Free. macOS 14 or later, Apple Silicon and Intel. [How to open it the first time](#download)
 
@@ -9,10 +9,10 @@ A free, native Mac app that turns the notch into a small set of everyday tools. 
 Z Notch is an independent project with its own name, design, icon and code. It has no accounts, no tracking and no third-party dependencies.
 
 ## Download
-**[Download Z Notch for Mac](https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.zip)** (macOS 14 or later, Apple Silicon and Intel)
+**[Download Z Notch for Mac](https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.dmg)** (macOS 14 or later, Apple Silicon and Intel)
 
-1. Open the zip and drag **Z Notch** into Applications.
-2. Open it. macOS says it cannot check the app, because it is not notarized by Apple. Click Done.
+1. Open the downloaded file and drag **Z Notch** onto Applications.
+2. Open **Z Notch** from Applications. macOS says it cannot check the app, because it is not notarized by Apple. Click Done.
 3. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. This is needed once.
 
 ## Build it yourself
