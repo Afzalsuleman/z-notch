@@ -1,5 +1,9 @@
 # Z Notch
 
+<a href="https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.zip"><img src="docs/download.svg" width="320" alt="Download Z Notch for Mac"></a>
+
+Free. macOS 14 or later, Apple Silicon and Intel. [How to open it the first time](#download)
+
 A free, native Mac app that turns the notch into a small set of everyday tools. On Macs without a notch it draws a small tab at the top centre of the screen.
 
 Z Notch is an independent project with its own name, design, icon and code. It has no accounts, no tracking and no third-party dependencies.
