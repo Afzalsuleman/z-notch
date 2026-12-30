@@ -4,11 +4,17 @@ A free, native Mac app that turns the notch into a small set of everyday tools. 
 
 Z Notch is an independent project with its own name, design, icon and code. It has no accounts, no tracking and no third-party dependencies.
 
-## Install
-    scripts/build.sh                       # creates dist/Z Notch.app (Apple Silicon + Intel, macOS 14 or later)
+## Download
+**[Download Z Notch for Mac](https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.zip)** (macOS 14 or later, Apple Silicon and Intel)
+
+1. Open the zip and drag **Z Notch** into Applications.
+2. Open it. macOS says it cannot check the app, because it is not notarized by Apple. Click Done.
+3. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. This is needed once.
+
+## Build it yourself
+    scripts/build.sh                       # creates dist/Z Notch.app
     cp -R "dist/Z Notch.app" /Applications/  # then open it
 Needs only Apple's Command Line Tools (`xcode-select --install`).
-On another Mac, the first launch must be allowed in System Settings > Privacy & Security, because the app is signed locally and not notarized by Apple.
 
 ## Use
 Point at the notch to open, move away to close. Ctrl+Option+P opens it from anywhere, Esc closes it, the pin keeps it open.
