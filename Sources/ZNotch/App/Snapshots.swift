@@ -15,7 +15,10 @@ import SwiftUI
         let m = Model(); m.settings.p.theme = theme; seed(m); if theme == .film { sampleFilm() }; if theme == .iron { _ = Film.iron; let t = Date(); while Film.iron.still == nil, Date().timeIntervalSince(t) < 10 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) } }; Painter.shared.prepareNow(theme); Theme.allCases.forEach(Painter.shared.prepareNow)
         do {
             for t in Tool.allCases { m.open(t); m.panel.expanded = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("\(t.rawValue)-\(dark ? "dark" : "light").png")) }
-            m.panel.showSettings = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-\(dark ? "dark" : "light").png")); m.panel.showSettings = false
+            m.panel.showSettings = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-\(dark ? "dark" : "light").png"))
+            // Rearranged, with one tile in the air.
+            m.settings.p.order = [.clipboard, .notes, .weather, .tasks]; Arranger.sample = .init(tool: .weather, corner: CGPoint(x: 90, y: 50), grab: .zero)
+            shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-moving-\(dark ? "dark" : "light").png")); Arranger.sample = nil; m.settings.p.order = []; m.panel.showSettings = false
         }
         do { // a clip that was just clicked, and the one on the clipboard afterwards
             m.open(.clipboard); let c = m.clipboard.clips, mode = dark ? "dark" : "light"

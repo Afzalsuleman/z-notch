@@ -143,7 +143,7 @@ struct Living: ViewModifier {
                 .contentShape(Rectangle())
                 .onContinuousHover(coordinateSpace: .local) { if case .active(let p) = $0 { play.move(p, in: size) } else { play.leave() } }
                 .onTapGesture(coordinateSpace: .local) { play.click($0, in: size) }
-                .onDisappear { play.reset() }
+                .onAppear { play.enter() }.onDisappear { play.exit() }
         }
     }
 }

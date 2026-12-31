@@ -34,6 +34,10 @@ import SwiftUI
         guard !still else { return }
         boost = 1; count += 1; spin += way * 2.6; shots = shots.suffix(5) + [Shot(at: p, style: count)]; wake()
     }
+    /// Panels showing the scene. While themes or panels change there are two for a moment, and the old one leaving must not stop the new one.
+    private(set) var stages = 0 // several for one panel: SwiftUI reports every layer of it
+    func enter() { stages += 1 }
+    func exit() { stages = max(0, stages - 1); if stages == 0 { reset() } }
     /// Puts everything back for the next opening.
     func reset() { pull.goal = 0; pull.value = 0; pull.speed = 0; boost = 0; shots = []; if awake { awake = false } }
 

@@ -50,6 +50,8 @@ enum Theme: String, Codable, CaseIterable {
 
 struct Preferences: Codable, Equatable {
     var off: Set<Tool> = []
+    /// The tools after Home as the user arranged them; empty is the usual order.
+    var order: [Tool] = []
     var look = Look.system
     var theme = Theme.dock
     /// Extra panel height.
@@ -85,7 +87,7 @@ extension Preferences {
         let c = try decoder.container(keyedBy: CodingKeys.self), d = Preferences()
         func get<T: Decodable>(_ k: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? fallback }
         // Unknown tool names (from a newer or older version) are skipped.
-        off = Set(get(.off, [String]()).compactMap(Tool.init)); look = get(.look, d.look); theme = get(.theme, d.theme); tall = get(.tall, d.tall); hud = get(.hud, d.hud); openOnHover = get(.openOnHover, d.openOnHover)
+        order = get(.order, [String]()).compactMap(Tool.init); off = Set(get(.off, [String]()).compactMap(Tool.init)); look = get(.look, d.look); theme = get(.theme, d.theme); tall = get(.tall, d.tall); hud = get(.hud, d.hud); openOnHover = get(.openOnHover, d.openOnHover)
         focusMinutes = get(.focusMinutes, d.focusMinutes); fahrenheit = get(.fahrenheit, d.fahrenheit); place = try? c.decodeIfPresent(Place.self, forKey: .place)
         clipboardPaused = get(.clipboardPaused, d.clipboardPaused); skinTone = get(.skinTone, d.skinTone); recentEmoji = get(.recentEmoji, d.recentEmoji); welcomed = get(.welcomed, d.welcomed)
         meetingLeads = get(.meetingLeads, d.meetingLeads); meetingSound = get(.meetingSound, d.meetingSound); hiddenCalendars = get(.hiddenCalendars, d.hiddenCalendars); meetingVoice = get(.meetingVoice, d.meetingVoice)
@@ -99,7 +101,13 @@ extension Preferences {
         var saved = Disk.load("settings", Preferences()); if saved.theme == .film, Film.own == nil { saved.theme = Photo.exists(.iron) ? .iron : .dock } // the first clip has its own theme now
         p = saved; Ink.theme = saved.theme }
 
-    var tools: [Tool] { Tool.allCases.filter { $0 == .home || !p.off.contains($0) } }
+    /// Every tool in the user's order. Home is always first, and tools that are new since then come last.
+    var arranged: [Tool] { (p.order + Tool.allCases).reduce(into: [.home]) { if !$0.contains($1) { $0.append($1) } } }
+    var tools: [Tool] { arranged.filter(isOn) }
+    func move(_ t: Tool, to i: Int) {
+        guard t != .home else { return }
+        var all = arranged.filter { $0 != t }; all.insert(t, at: min(max(1, i), all.count)); p.order = all == Tool.allCases ? [] : Array(all.dropFirst())
+    }
     func isOn(_ t: Tool) -> Bool { t == .home || !p.off.contains(t) }
     func toggle(_ t: Tool) { if p.off.contains(t) { p.off.remove(t) } else { p.off.insert(t) } }
 

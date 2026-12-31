@@ -130,11 +130,38 @@ import SwiftUI
         }
         n.expand(); wait(0.5)
 
+        do { // An old screen that leaves late must not wipe what happens in the new one, and a closed notch puts everything back.
+            let p = Playground(); p.enter(); p.enter(); p.click(.zero, in: CGSize(width: 9, height: 9)); p.exit(); check("a screen that leaves late keeps the click", p.shots.count == 1 && p.awake); p.exit(); check("the last one puts everything back", p.shots.isEmpty && !p.awake)
+            if let t = Theme.offered.first(where: { $0 != .dock && !$0.isFilm }) {
+                let before = m.settings.p.theme; m.settings.p.theme = t; n.close(); wait(1); let none = m.play.stages; n.expand(); wait(0.8); let open = m.play.stages; m.play.click(CGPoint(x: 300, y: 370), in: NotchController.open(m)); n.close(); wait(1)
+                check("closing the notch stops the scene (\(none) \(open) \(m.play.stages), awake \(m.play.awake), \(m.play.shots.count) clicks, open \(m.panel.expanded))", none == 0 && open > 0 && m.play.stages == 0 && !m.play.awake && m.play.shots.isEmpty); m.settings.p.theme = before; n.expand(); wait(0.6)
+            }
+        }
+        do { // Real drags in Settings: the row follows, Home stays first.
+            let before = m.settings.p; m.settings.p.welcomed = true; m.settings.p.theme = .dock; m.settings.p.order = []; m.panel.showSettings = true; wait(0.8); let w = NSApp.windows.first { $0 is NotchPanel && $0.isVisible }
+            func send(_ k: NSEvent.EventType, _ p: CGPoint) { if let w, let e = NSEvent.mouseEvent(with: k, location: NSPoint(x: p.x, y: w.frame.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { w.sendEvent(e) } }
+            func drag(_ a: CGPoint, _ b: CGPoint) { send(.leftMouseDown, a); for i in 1...12 { let f = CGFloat(i) / 12; send(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)); wait(0.02) }; send(.leftMouseUp, b); wait(0.5) }
+            func slot(_ i: Int) -> CGPoint { CGPoint(x: i % 2 == 0 ? 120 : 318, y: 89 + CGFloat(i / 2) * 36) }
+            let usual = Tool.allCases
+            drag(slot(1), slot(5)); check("dragging a tile moves the tool in the row (\(m.settings.tools.prefix(7).map(\.rawValue).joined(separator: " ")))", m.settings.tools == [.home, .timers, .calendar, .weather, .stats, .tasks] + usual.dropFirst(6))
+            check("a drag does not switch the tool off", m.settings.p.off.isEmpty)
+            check("the order survives a restart", Settings().arranged == m.settings.arranged && !m.settings.p.order.isEmpty)
+            drag(slot(5), slot(0)); check("nothing gets in front of Home", m.settings.tools == usual && m.settings.p.order.isEmpty)
+            drag(slot(0), slot(6)); check("Home cannot be moved", m.settings.tools == usual)
+            send(.leftMouseDown, slot(2)); send(.leftMouseUp, slot(2)); wait(0.5); check("a click still switches a tool off", m.settings.p.off == [.timers] && !m.settings.tools.contains(.timers)); m.settings.p.off = []
+            m.panel.showSettings = false; m.settings.p = before; wait(0.4)
+        }
+        do { // an order from another version: unknown, double and missing names
+            let had = m.settings.p, read = try? JSONDecoder().decode(Preferences.self, from: Data(#"{"order":["notes","units","home","notes","files"]}"#.utf8)); m.settings.p.order = read?.order ?? []
+            check("a saved order from another version still works", m.settings.arranged.prefix(3) == [.home, .notes, .files] && Set(m.settings.arranged) == Set(Tool.allCases) && m.settings.arranged.count == Tool.allCases.count)
+            m.settings.p.off = [.notes]; m.settings.move(.files, to: 0); check("a hidden tool keeps its place", m.settings.arranged.prefix(3) == [.home, .files, .notes] && m.settings.tools.prefix(2) == [.home, .files]); m.settings.p = had
+        }
+
         // Real clicks through the window: empty spots play, buttons still work, and it all goes back to sleep.
         for t in Theme.offered where t != .dock && !t.isFilm {
             Painter.shared.prepareNow(t); check("\(t.title): the scene compiles and has its own icon", Painter.shared.pipes[t] != nil && Painter.shared.icon(t, size: 18) != nil)
             check("\(t.title): every app tile has a symbol", Tool.allCases.allSatisfy { NSImage(systemSymbolName: $0.symbol(in: t), accessibilityDescription: nil) != nil })
-            m.settings.p.theme = t; m.open(.notes); wait(0.7); m.play.patience = 1; for _ in 0..<40 where m.play.awake { wait(0.1) } // start from a sleeping scene
+            m.settings.p.theme = t; m.open(.notes); wait(0.7); m.play.patience = 1;
             let w = NSApp.windows.first { $0 is NotchPanel && $0.isVisible }, size = NotchController.open(m)
             func click(_ x: CGFloat, _ y: CGFloat) { for k in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { if let w, let e = NSEvent.mouseEvent(with: k, location: NSPoint(x: x, y: w.frame.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { w.sendEvent(e) } }; wait(0.5) }
             click(size.width / 2, size.height - 62); check("\(t.title): a click on an empty spot plays", m.play.shots.count == 1 && m.play.awake)

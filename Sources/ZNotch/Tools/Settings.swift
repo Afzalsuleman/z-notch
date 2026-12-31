@@ -68,18 +68,7 @@ struct SettingsView: View {
                 }
             }
             HStack(alignment: .top, spacing: 10) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 5) {
-                    ForEach(Tool.allCases.filter { $0 != .home }) { t in
-                        let on = settings.isOn(t)
-                        Button { settings.toggle(t); if panel.tool == t { panel.tool = .home } } label: {
-                            HStack(spacing: 7) {
-                                Image(systemName: t.symbol).font(.system(size: 12)).foregroundStyle(on ? Ink.mark : Ink.soft).frame(width: 18)
-                                VStack(alignment: .leading, spacing: 0) { Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.text); Text(t.blurb).font(.system(size: 9)).foregroundStyle(Ink.soft).lineLimit(1) }
-                                Spacer(minLength: 0); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 12)).foregroundStyle(on ? Ink.moss : Ink.soft)
-                            }.padding(.horizontal, 8).frame(height: 31).glass(RoundedRectangle(cornerRadius: 8))
-                        }.buttonStyle(.plain).accessibilityLabel(t.title).accessibilityValue(on ? "on" : "off")
-                    }
-                }.frame(maxWidth: .infinity)
+                Arranger().frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Theme").h1()
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
@@ -107,5 +96,67 @@ struct SettingsView: View {
                 }.toggleStyle(.checkbox).font(.system(size: 11)).foregroundStyle(Ink.text).padding(10).frame(width: 226, alignment: .leading).glass(RoundedRectangle(cornerRadius: 12))
             }
         }
+    }
+}
+
+/// The tools as tiles, in the order of the row at the bottom. A click switches one on or off, a drag moves it. Home stays first.
+struct Arranger: View {
+    struct Held { var tool: Tool, corner: CGPoint, grab: CGSize }
+    /// A tile in the air, for snapshots.
+    static var sample: Held?
+    @EnvironmentObject var settings: Settings
+    @EnvironmentObject var panel: PanelState
+    @State private var held = Arranger.sample
+    @State private var hover: Tool?
+    private let tall: CGFloat = 31, step: CGFloat = 36, gap: CGFloat = 6
+    private let glide = Animation.spring(response: 0.3, dampingFraction: 0.8)
+    var body: some View {
+        let all = settings.arranged, lines = CGFloat((all.count + 1) / 2)
+        VStack(alignment: .leading, spacing: 9) {
+            GeometryReader { g in
+                let wide = (g.size.width - gap) / 2
+                ZStack(alignment: .topLeading) {
+                    ForEach(Tool.allCases) { t in
+                        let i = all.firstIndex(of: t) ?? 0, up = held?.tool == t, at = up ? held!.corner : corner(i, wide)
+                        tile(t, up: up).frame(width: wide, height: tall).contentShape(Rectangle())
+                            .onHover { hover = $0 ? t : (hover == t ? nil : hover) }
+                            .onTapGesture { toggle(t) }
+                            .gesture(drag(t, wide, lines), including: t == .home ? .subviews : .all)
+                            .offset(x: at.x, y: at.y).zIndex(up ? 1 : 0)
+                            .accessibilityElement(children: .ignore).accessibilityLabel(t.title).accessibilityValue(t == .home ? "always first" : settings.isOn(t) ? "on" : "off").accessibilityAddTraits(t == .home ? [] : .isButton).accessibilitySortPriority(Double(-i))
+                            .accessibilityAction { toggle(t) }.accessibilityAction(named: "Move earlier") { settings.move(t, to: i - 1) }.accessibilityAction(named: "Move later") { settings.move(t, to: i + 1) }
+                    }
+                }.coordinateSpace(name: "tools")
+            }.frame(height: lines * step - (step - tall))
+            HStack(spacing: 8) {
+                Label("Drag to rearrange, click to turn on or off", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 10.5)).foregroundStyle(Ink.soft).lineLimit(1).padding(.leading, Ink.theme == .dock ? 0 : 7).plate()
+                Spacer(minLength: 0)
+                if !settings.p.order.isEmpty { Button("Reset order") { withAnimation(glide) { settings.p.order = [] } }.buttonStyle(Pill()).background { if Ink.theme != .dock { Color.clear.glass(Capsule()) } } }
+            }.frame(height: 24)
+        }
+    }
+    private func corner(_ i: Int, _ wide: CGFloat) -> CGPoint { CGPoint(x: i % 2 == 0 ? 0 : wide + gap, y: CGFloat(i / 2) * step) }
+    private func toggle(_ t: Tool) { guard t != .home else { return }; settings.toggle(t); if panel.tool == t { panel.tool = .home } }
+    private func drag(_ t: Tool, _ wide: CGFloat, _ lines: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("tools")).onChanged { d in
+            let now = settings.arranged.firstIndex(of: t) ?? 1
+            if held?.tool != t { let c = corner(now, wide); held = Held(tool: t, corner: c, grab: CGSize(width: d.startLocation.x - c.x, height: d.startLocation.y - c.y)) }
+            guard let grab = held?.grab else { return }
+            let at = CGPoint(x: min(max(0, d.location.x - grab.width), wide + gap), y: min(max(0, d.location.y - grab.height), (lines - 1) * step)); held?.corner = at
+            let want = max(1, Int((at.y / step).rounded()) * 2 + (at.x > (wide + gap) / 2 ? 1 : 0))
+            if want != now { withAnimation(glide) { settings.move(t, to: want) } }
+        }.onEnded { _ in withAnimation(glide) { held = nil } }
+    }
+    private func tile(_ t: Tool, up: Bool) -> some View {
+        let on = settings.isOn(t), shape = RoundedRectangle(cornerRadius: 8)
+        return HStack(spacing: 7) {
+            Image(systemName: t.symbol).font(.system(size: 12)).foregroundStyle(on ? Ink.mark : Ink.soft).frame(width: 18)
+            VStack(alignment: .leading, spacing: 0) { Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.text); Text(t == .home ? "Always first" : t.blurb).font(.system(size: 9)).foregroundStyle(Ink.soft).lineLimit(1) }
+            Spacer(minLength: 0)
+            if t != .home, up || hover == t { Image(systemName: "line.3.horizontal").font(.system(size: 10, weight: .semibold)).foregroundStyle(Ink.soft) }
+            Image(systemName: t == .home ? "lock.fill" : on ? "checkmark.circle.fill" : "circle").font(.system(size: t == .home ? 10 : 12)).foregroundStyle(on && t != .home ? Ink.moss : Ink.soft).frame(width: 14)
+        }.padding(.horizontal, 8).frame(height: tall)
+            .background { if up { shape.fill(Ink.card).overlay(shape.fill(Ink.accent.opacity(0.22))).overlay(shape.strokeBorder(Ink.accent, lineWidth: 1.5)).shadow(color: .black.opacity(0.4), radius: 8, y: 4) } else { Color.clear.glass(shape) } }
+            .scaleEffect(up ? 1.04 : 1)
     }
 }
