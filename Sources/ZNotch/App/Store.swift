@@ -104,9 +104,10 @@ extension Preferences {
     /// Every tool in the user's order. Home is always first, and tools that are new since then come last.
     var arranged: [Tool] { (p.order + Tool.allCases).reduce(into: [.home]) { if !$0.contains($1) { $0.append($1) } } }
     var tools: [Tool] { arranged.filter(isOn) }
-    func move(_ t: Tool, to i: Int) {
-        guard t != .home else { return }
-        var all = arranged.filter { $0 != t }; all.insert(t, at: min(max(1, i), all.count)); p.order = all == Tool.allCases ? [] : Array(all.dropFirst())
+    /// Puts a tool in a place; the one that was there takes the old place, and all the others stay where they are.
+    func place(_ t: Tool, at i: Int) {
+        var all = arranged; guard t != .home, i > 0, i < all.count, let from = all.firstIndex(of: t), from != i else { return }
+        all.swapAt(from, i); p.order = all == Tool.allCases ? [] : Array(all.dropFirst())
     }
     func isOn(_ t: Tool) -> Bool { t == .home || !p.off.contains(t) }
     func toggle(_ t: Tool) { if p.off.contains(t) { p.off.remove(t) } else { p.off.insert(t) } }

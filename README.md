@@ -69,7 +69,7 @@ The Harry Potter, Doomsday and Iron Man themes use pictures, a clip and music th
 
 To make the layers again: `scripts/rings.py Assets/sources/potter.jpg Assets/potter` and `scripts/scene.py Assets/sources/doom.jpg Assets/doom` (both need numpy, scipy and opencv). The outline of the figure in both scripts is drawn for one picture and has to be adapted to another.
 
-In Settings, drag the tiles to arrange the row at the bottom and click one to turn it on or off. Home always comes first.
+In Settings, drag a tile onto another to swap their places in the row at the bottom, and click one to turn it on or off. Home always comes first.
 
 | Tool | Notes |
 | --- | --- |

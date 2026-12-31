@@ -143,18 +143,23 @@ import SwiftUI
             func drag(_ a: CGPoint, _ b: CGPoint) { send(.leftMouseDown, a); for i in 1...12 { let f = CGFloat(i) / 12; send(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)); wait(0.02) }; send(.leftMouseUp, b); wait(0.5) }
             func slot(_ i: Int) -> CGPoint { CGPoint(x: i % 2 == 0 ? 120 : 318, y: 89 + CGFloat(i / 2) * 36) }
             let usual = Tool.allCases
-            drag(slot(1), slot(5)); check("dragging a tile moves the tool in the row (\(m.settings.tools.prefix(7).map(\.rawValue).joined(separator: " ")))", m.settings.tools == [.home, .timers, .calendar, .weather, .stats, .tasks] + usual.dropFirst(6))
+            send(.leftMouseDown, slot(1)); for i in 1...12 { send(.leftMouseDragged, CGPoint(x: slot(1).x, y: slot(1).y + CGFloat(i) * 6)); wait(0.02) }; check("nothing moves while a tile is in the air", m.settings.tools == usual)
+            send(.leftMouseUp, slot(5)); wait(0.5); let one: [Tool] = [.home, .stats, .timers, .calendar, .weather, .tasks] + usual.dropFirst(6)
+            check("a tile lands where it is dropped and swaps places (\(m.settings.tools.prefix(7).map(\.rawValue).joined(separator: " ")))", m.settings.tools == one)
             check("a drag does not switch the tool off", m.settings.p.off.isEmpty)
             check("the order survives a restart", Settings().arranged == m.settings.arranged && !m.settings.p.order.isEmpty)
-            drag(slot(5), slot(0)); check("nothing gets in front of Home", m.settings.tools == usual && m.settings.p.order.isEmpty)
-            drag(slot(0), slot(6)); check("Home cannot be moved", m.settings.tools == usual)
+            var two = one; two.swapAt(12, 3); drag(slot(12), slot(3)); check("a second drag leaves the first one alone", m.settings.tools == two)
+            drag(slot(4), slot(0)); check("nothing gets in front of Home", m.settings.tools == two)
+            drag(slot(0), slot(6)); check("Home cannot be moved", m.settings.tools == two)
+            drag(slot(4), CGPoint(x: 120, y: 420)); check("letting go outside changes nothing", m.settings.tools == two)
+            drag(slot(3), slot(12)); drag(slot(5), slot(1)); check("swapping back gives the usual order", m.settings.tools == usual && m.settings.p.order.isEmpty)
             send(.leftMouseDown, slot(2)); send(.leftMouseUp, slot(2)); wait(0.5); check("a click still switches a tool off", m.settings.p.off == [.timers] && !m.settings.tools.contains(.timers)); m.settings.p.off = []
             m.panel.showSettings = false; m.settings.p = before; wait(0.4)
         }
         do { // an order from another version: unknown, double and missing names
             let had = m.settings.p, read = try? JSONDecoder().decode(Preferences.self, from: Data(#"{"order":["notes","units","home","notes","files"]}"#.utf8)); m.settings.p.order = read?.order ?? []
             check("a saved order from another version still works", m.settings.arranged.prefix(3) == [.home, .notes, .files] && Set(m.settings.arranged) == Set(Tool.allCases) && m.settings.arranged.count == Tool.allCases.count)
-            m.settings.p.off = [.notes]; m.settings.move(.files, to: 0); check("a hidden tool keeps its place", m.settings.arranged.prefix(3) == [.home, .files, .notes] && m.settings.tools.prefix(2) == [.home, .files]); m.settings.p = had
+            m.settings.p.off = [.notes]; m.settings.place(.files, at: 1); m.settings.place(.files, at: 0); check("a hidden tool keeps its place", m.settings.arranged.prefix(3) == [.home, .files, .notes] && m.settings.tools.prefix(2) == [.home, .files]); m.settings.p = had
         }
 
         // Real clicks through the window: empty spots play, buttons still work, and it all goes back to sleep.

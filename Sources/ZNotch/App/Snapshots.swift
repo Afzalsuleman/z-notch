@@ -17,7 +17,7 @@ import SwiftUI
             for t in Tool.allCases { m.open(t); m.panel.expanded = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("\(t.rawValue)-\(dark ? "dark" : "light").png")) }
             m.panel.showSettings = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-\(dark ? "dark" : "light").png"))
             // Rearranged, with one tile in the air.
-            m.settings.p.order = [.clipboard, .notes, .weather, .tasks]; Arranger.sample = .init(tool: .weather, corner: CGPoint(x: 90, y: 50), grab: .zero)
+            m.settings.p.order = [.clipboard, .notes, .weather, .tasks]; Arranger.sample = .init(tool: .weather, corner: CGPoint(x: 150, y: 128), grab: .zero, target: 9)
             shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-moving-\(dark ? "dark" : "light").png")); Arranger.sample = nil; m.settings.p.order = []; m.panel.showSettings = false
         }
         do { // a clip that was just clicked, and the one on the clipboard afterwards

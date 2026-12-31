@@ -99,9 +99,9 @@ struct SettingsView: View {
     }
 }
 
-/// The tools as tiles, in the order of the row at the bottom. A click switches one on or off, a drag moves it. Home stays first.
+/// The tools as tiles, in the order of the row at the bottom. A click switches one on or off. A dragged one lands where you let go and swaps places with the one there; nothing else moves. Home stays first.
 struct Arranger: View {
-    struct Held { var tool: Tool, corner: CGPoint, grab: CGSize }
+    struct Held { var tool: Tool, corner: CGPoint, grab: CGSize; var target: Int? = nil }
     /// A tile in the air, for snapshots.
     static var sample: Held?
     @EnvironmentObject var settings: Settings
@@ -116,36 +116,45 @@ struct Arranger: View {
             GeometryReader { g in
                 let wide = (g.size.width - gap) / 2
                 ZStack(alignment: .topLeading) {
+                    if let held, let from = all.firstIndex(of: held.tool) {
+                        let hole = corner(from, wide), shape = RoundedRectangle(cornerRadius: 8)
+                        shape.strokeBorder(Ink.soft.opacity(0.7), style: .init(lineWidth: 1, dash: [4, 3])).frame(width: wide, height: tall).offset(x: hole.x, y: hole.y)
+                        if let i = held.target { let spot = corner(i, wide); shape.fill(Ink.accent.opacity(0.25)).overlay(shape.strokeBorder(Ink.accent, lineWidth: 2)).frame(width: wide, height: tall).offset(x: spot.x, y: spot.y).zIndex(1).allowsHitTesting(false) }
+                    }
                     ForEach(Tool.allCases) { t in
                         let i = all.firstIndex(of: t) ?? 0, up = held?.tool == t, at = up ? held!.corner : corner(i, wide)
                         tile(t, up: up).frame(width: wide, height: tall).contentShape(Rectangle())
                             .onHover { hover = $0 ? t : (hover == t ? nil : hover) }
                             .onTapGesture { toggle(t) }
                             .gesture(drag(t, wide, lines), including: t == .home ? .subviews : .all)
-                            .offset(x: at.x, y: at.y).zIndex(up ? 1 : 0)
+                            .offset(x: at.x, y: at.y).zIndex(up ? 2 : 0)
                             .accessibilityElement(children: .ignore).accessibilityLabel(t.title).accessibilityValue(t == .home ? "always first" : settings.isOn(t) ? "on" : "off").accessibilityAddTraits(t == .home ? [] : .isButton).accessibilitySortPriority(Double(-i))
-                            .accessibilityAction { toggle(t) }.accessibilityAction(named: "Move earlier") { settings.move(t, to: i - 1) }.accessibilityAction(named: "Move later") { settings.move(t, to: i + 1) }
+                            .accessibilityAction { toggle(t) }.accessibilityAction(named: "Move earlier") { settings.place(t, at: i - 1) }.accessibilityAction(named: "Move later") { settings.place(t, at: i + 1) }
                     }
                 }.coordinateSpace(name: "tools")
             }.frame(height: lines * step - (step - tall))
             HStack(spacing: 8) {
-                Label("Drag to rearrange, click to turn on or off", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 10.5)).foregroundStyle(Ink.soft).lineLimit(1).padding(.leading, Ink.theme == .dock ? 0 : 7).plate()
+                Label("Drag onto another to swap, click for on or off", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.system(size: 10.5)).foregroundStyle(Ink.soft).lineLimit(1).padding(.leading, Ink.theme == .dock ? 0 : 7).plate()
                 Spacer(minLength: 0)
                 if !settings.p.order.isEmpty { Button("Reset order") { withAnimation(glide) { settings.p.order = [] } }.buttonStyle(Pill()).background { if Ink.theme != .dock { Color.clear.glass(Capsule()) } } }
             }.frame(height: 24)
         }
     }
     private func corner(_ i: Int, _ wide: CGFloat) -> CGPoint { CGPoint(x: i % 2 == 0 ? 0 : wide + gap, y: CGFloat(i / 2) * step) }
+    /// The place under the pointer; none on Home or well outside the tiles, where letting go changes nothing.
+    private func slot(_ p: CGPoint, _ wide: CGFloat, _ lines: CGFloat) -> Int? {
+        guard p.x > -20, p.x < wide * 2 + gap + 20, p.y > -20, p.y < lines * step + 20 else { return nil }
+        let i = Int(min(max(0, p.y / step), lines - 1)) * 2 + (p.x > wide + gap / 2 ? 1 : 0); return i > 0 && i < settings.arranged.count ? i : nil
+    }
     private func toggle(_ t: Tool) { guard t != .home else { return }; settings.toggle(t); if panel.tool == t { panel.tool = .home } }
     private func drag(_ t: Tool, _ wide: CGFloat, _ lines: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named("tools")).onChanged { d in
-            let now = settings.arranged.firstIndex(of: t) ?? 1
-            if held?.tool != t { let c = corner(now, wide); held = Held(tool: t, corner: c, grab: CGSize(width: d.startLocation.x - c.x, height: d.startLocation.y - c.y)) }
+            let from = settings.arranged.firstIndex(of: t) ?? 1
+            if held?.tool != t { let c = corner(from, wide); held = Held(tool: t, corner: c, grab: CGSize(width: d.startLocation.x - c.x, height: d.startLocation.y - c.y)) }
             guard let grab = held?.grab else { return }
-            let at = CGPoint(x: min(max(0, d.location.x - grab.width), wide + gap), y: min(max(0, d.location.y - grab.height), (lines - 1) * step)); held?.corner = at
-            let want = max(1, Int((at.y / step).rounded()) * 2 + (at.x > (wide + gap) / 2 ? 1 : 0))
-            if want != now { withAnimation(glide) { settings.move(t, to: want) } }
-        }.onEnded { _ in withAnimation(glide) { held = nil } }
+            held?.corner = CGPoint(x: min(max(0, d.location.x - grab.width), wide + gap), y: min(max(0, d.location.y - grab.height), (lines - 1) * step))
+            let i = slot(d.location, wide, lines); held?.target = i == from ? nil : i
+        }.onEnded { _ in withAnimation(glide) { if let i = held?.target { settings.place(t, at: i) }; held = nil } }
     }
     private func tile(_ t: Tool, up: Bool) -> some View {
         let on = settings.isOn(t), shape = RoundedRectangle(cornerRadius: 8)
