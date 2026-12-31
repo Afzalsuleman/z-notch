@@ -6,6 +6,8 @@ import ZNotchCore
     @Published var next: Meeting?
     private var upcoming: [Meeting] = [], alerts = MeetingAlerts(), queue: [MeetingAlerts.Alert] = [], tick: Timer?, read = Date.distantPast, hide: DispatchWorkItem?
     private var sounds: [Int: NSSound] = [:]
+    /// A made-up meeting that goes through the real alerts, never into the calendar.
+    @Published private(set) var trial: Meeting?
     private let calendar: CalendarStore, settings: Settings, panel: PanelState
 
     init(_ c: CalendarStore, _ s: Settings, _ p: PanelState) { calendar = c; settings = s; panel = p }
@@ -21,8 +23,10 @@ import ZNotchCore
             if settings.isOn(.calendar) { calendar.upcoming(from: now) { [weak self] in self?.update($0, now: Date()) } } else { update([], now: now) }
         } else { update(upcoming, now: now) }
     }
-    func update(_ list: [Meeting], now: Date) {
-        upcoming = list
+    func update(_ real: [Meeting], now: Date) {
+        upcoming = real
+        if let t = trial, now.timeIntervalSince(t.start) > 60 { trial = nil }
+        let list = real + (trial.map { [$0] } ?? [])
         let coming = list.filter { $0.start > now }.min { $0.start < $1.start }
         if next != coming { next = coming }
         let lead = Double(settings.p.meetingLeads.max() ?? 0) * 60
@@ -51,7 +55,7 @@ import ZNotchCore
     var say: (String) -> Void = { Voice.say($0, after: 1.2) } // lets the chirp finish first
     static func words(_ m: Meeting, now: Date) -> String {
         let n = max(1, Int((m.start.timeIntervalSince(now) / 60).rounded(.up)))
-        return "Hey boss, \(m.title.isEmpty || m.title == "Untitled" ? "your meeting" : m.title) is up in \(n) minute\(n == 1 ? "" : "s")."
+        return "Hey boss, there is an upcoming meeting in \(n) minute\(n == 1 ? "" : "s").\(m.title.isEmpty || m.title == "Untitled" ? "" : " \(m.title).")"
     }
     func dismiss() { hide?.cancel(); panel.flag = nil; raise() }
     func join(_ m: Meeting) { if let u = m.link { NSWorkspace.shared.open(u) }; dismiss() }
@@ -63,6 +67,11 @@ import ZNotchCore
     func preview() {
         let start = Date().addingTimeInterval(120)
         show(.init(meeting: Meeting(id: "preview", title: "Sample meeting", start: start, end: start.addingTimeInterval(1800), calendar: "Preview"), lead: 2))
-        if settings.p.meetingVoice { say("Hey boss, this meeting is up in 2 minutes.") }
+        if settings.p.meetingVoice { say("Hey boss, there is an upcoming meeting in 2 minutes.") }
+    }
+    /// Two and a half minutes to a made-up meeting: the voice comes after 30 seconds, by the same clock as for a real one.
+    func rehearse(now: Date = Date()) {
+        let start = now.addingTimeInterval(150)
+        trial = Meeting(id: "trial", title: "Test meeting", start: start, end: start.addingTimeInterval(900), calendar: "Test"); update(upcoming, now: now)
     }
 }

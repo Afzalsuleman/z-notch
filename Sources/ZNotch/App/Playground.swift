@@ -17,7 +17,7 @@ import SwiftUI
     private(set) var shots: [Shot] = [], boost: CGFloat = 0
     private var time = 12.0, touched = Date.distantPast, count = 0
     var last: Date?
-    weak var back: SceneView?, front: SceneView?
+    weak var back: SceneView?, frost, front: SceneView?
     /// Seconds without the pointer before an open panel stops moving. Shorter in tests.
     var patience = 25.0
     private var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

@@ -17,6 +17,16 @@ import SwiftUI
             for t in Tool.allCases { m.open(t); m.panel.expanded = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("\(t.rawValue)-\(dark ? "dark" : "light").png")) }
             m.panel.showSettings = true; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("settings-\(dark ? "dark" : "light").png")); m.panel.showSettings = false
         }
+        do { // a clip that was just clicked, and the one on the clipboard afterwards
+            m.open(.clipboard); let c = m.clipboard.clips, mode = dark ? "dark" : "light"
+            for (n, name) in [(1, "text"), (2, "copied")] where c.count > n { m.clipboard.copied = c[n].id; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("clipboard-\(name)-\(mode).png")) }
+            m.clipboard.copied = nil; if c.count > 2 { m.clipboard.mark(c[2].id) }; shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("clipboard-current-\(mode).png")); m.clipboard.mark(nil)
+        }
+        do { // the city search, with made-up answers
+            let place = m.settings.p.place; m.settings.p.place = nil; m.open(.weather)
+            m.weather.cities = [("Sampleton", "Example State, Sampleland"), ("Samplebury", "North Sampleland"), ("Sample Falls", "Sampleland")].map { .init(id: $0.0, name: $0.0, detail: $0.1, place: nil, found: nil) }
+            shoot(m, NotchController.open(m), dark, dir.appendingPathComponent("weather-search-\(dark ? "dark" : "light").png")); m.weather.cities = []; m.settings.p.place = place
+        }
         m.open(.calendar); m.calendar.events = true
         m.calendar.items = [agenda("Invoice deadline", 0, 24, Ink.plum), agenda("Team standup", 9.5, 0.25, Ink.sky), agenda("Design review", 11, 1, Ink.sky), agenda("Lunch with Sam", 13, 1, Ink.coral)]
         for (i, c) in [2, 3, 5, 9].enumerated() { m.calendar.marks[Days.key(Date().addingTimeInterval(Double(c - 4) * 86400))] = [Ink.hue(i + 2)] }

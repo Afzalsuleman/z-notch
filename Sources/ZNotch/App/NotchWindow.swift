@@ -33,7 +33,7 @@ final class DropContainer: NSView {
     /// The open panel's size. Each screen has its own height, the same in every theme.
     static func open(_ m: Model) -> CGSize {
         let height: CGFloat
-        if m.panel.showSettings { height = 532 } else {
+        if m.panel.showSettings { height = 570 } else {
             switch m.panel.tool {
             case .home: height = 434 + 28 * CGFloat(min(5, max(1, m.todos.open.count)))
             case .timers: height = 540; case .stats: height = 512; case .weather: height = 498; case .usage: height = 488

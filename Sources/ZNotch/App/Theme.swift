@@ -104,7 +104,7 @@ struct Tile<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         content.padding(padding).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.raised).overlay {
+            .background { Color.clear.glass(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay {
                 if let wash { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LinearGradient(colors: [wash.opacity(0.30), wash.opacity(0.07)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
             } }
     }
@@ -174,7 +174,7 @@ struct Empty: View {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
             Text(detail).font(.system(size: 11)).foregroundStyle(Ink.soft).multilineTextAlignment(.center).frame(maxWidth: 320)
             if let button { Button(button.title, action: button.action).buttonStyle(Pill(on: true)).padding(.top, 6) }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }.padding(Ink.theme == .dock ? 0 : 16).background { if Ink.theme != .dock { Color.clear.glass(RoundedRectangle(cornerRadius: 14, style: .continuous)) } }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

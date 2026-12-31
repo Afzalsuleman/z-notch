@@ -4,18 +4,18 @@ import SwiftUI
 // MARK: - Building blocks of every screen
 
 extension View {
-    /// The raised card every screen is made of. In the picture themes the picture shines through a little.
+    /// The raised card every screen is made of. In the picture themes it is glass.
     func card(_ radius: CGFloat = 14) -> some View {
-        background(Ink.raised.opacity(Ink.theme == .dock ? 1 : Ink.theme == .potter ? 0.82 : 0.76), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.line.opacity(0.75), lineWidth: 1))
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return glass(shape).overlay { if Ink.theme == .dock { shape.strokeBorder(Ink.line.opacity(0.75), lineWidth: 1) } }
     }
-    /// A solid ground for tinted rows, so the picture of a theme never sits behind their words.
+    /// Glass under tinted rows, so the picture of a theme never sits right behind their words.
     @ViewBuilder func ground(_ radius: CGFloat) -> some View {
-        if Ink.theme == .dock { self } else { background(Ink.raised, in: RoundedRectangle(cornerRadius: radius, style: .continuous)) }
+        if Ink.theme == .dock { self } else { glass(RoundedRectangle(cornerRadius: radius, style: .continuous)) }
     }
     /// Keeps words readable that stand on the picture itself, without moving anything.
     @ViewBuilder func plate() -> some View {
-        if Ink.theme == .dock { self } else { background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.raised.opacity(0.84)).padding(.horizontal, -7).padding(.vertical, -4) } }
+        if Ink.theme == .dock { self } else { background { Color.clear.glass(RoundedRectangle(cornerRadius: 8, style: .continuous), 0.5).padding(.horizontal, -7).padding(.vertical, -4) } }
     }
     /// Small spaced capitals above a figure.
     func eyebrow() -> some View { font(.system(size: 9, weight: .semibold)).tracking(0.7).foregroundStyle(Ink.soft) }
@@ -97,7 +97,7 @@ struct Segments<T: Hashable>: View {
                         .background(on ? (tint ?? (Ink.theme == .dock ? Ink.lamp(0xD6D6DA) : Ink.accent)) : .clear, in: Capsule()).contentShape(Capsule())
                 }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             }
-        }.padding(2).background(Ink.raised, in: Capsule()).overlay(Capsule().strokeBorder(Ink.line.opacity(0.75)))
+        }.padding(2).glass(Capsule()).overlay { if Ink.theme == .dock { Capsule().strokeBorder(Ink.line.opacity(0.75)) } }
     }
 }
 
@@ -111,7 +111,7 @@ struct Dot: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size * 0.44, weight: .bold)).foregroundStyle(fill == nil ? Ink.text : .white)
-                .frame(width: size, height: size).background(fill ?? Ink.raised, in: Circle()).brightness(hover ? 0.08 : 0).contentShape(Circle())
+                .frame(width: size, height: size).background { if let fill { Circle().fill(fill) } else { Color.clear.glass(Circle()) } }.brightness(hover ? 0.08 : 0).contentShape(Circle())
         }.buttonStyle(.plain).onHover { hover = $0 }.help(label).accessibilityLabel(label)
     }
 }
@@ -133,7 +133,7 @@ struct SearchBox: View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Ink.soft)).textFieldStyle(.plain).font(.system(size: 12)).foregroundStyle(Ink.text).accessibilityLabel(prompt)
-        }.padding(.horizontal, 10).frame(height: height).background(Ink.raised, in: Capsule()).overlay(Capsule().strokeBorder(Ink.line.opacity(0.75)))
+        }.padding(.horizontal, 10).frame(height: height).glass(Capsule()).overlay { if Ink.theme == .dock { Capsule().strokeBorder(Ink.line.opacity(0.75)) } }
     }
 }
 
@@ -263,7 +263,7 @@ struct DockBar: View {
             Rectangle().fill(Ink.line).frame(width: 1, height: 20).padding(.horizontal, 3)
             tail("arrow.up.and.down", settings.p.tall ? "Shorter panel" : "Taller panel") { settings.p.tall.toggle() }
             if Ink.theme == .dock { tail(scheme == .dark ? "moon.fill" : "sun.max.fill", scheme == .dark ? "Use the light look" : "Use the dark look") { settings.p.look = scheme == .dark ? .light : .dark } }
-        }.padding(.horizontal, 13).frame(height: 40).background(Ink.raised, in: Capsule()).overlay(Capsule().strokeBorder(Ink.line.opacity(0.75)))
+        }.padding(.horizontal, 13).frame(height: 40).glass(Capsule()).overlay { if Ink.theme == .dock { Capsule().strokeBorder(Ink.line.opacity(0.75)) } }
     }
     private func tail(_ s: String, _ l: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: s).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.soft).frame(width: 20, height: 24).contentShape(Rectangle()) }.buttonStyle(.plain).help(l).accessibilityLabel(l) }
 }

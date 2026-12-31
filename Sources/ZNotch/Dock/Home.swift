@@ -28,7 +28,7 @@ struct DockHome: View {
             TextField("", text: $query, prompt: Text("Search").foregroundStyle(Ink.soft)).textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Ink.text).focused($searching).accessibilityLabel("Search")
                 .onSubmit { SearchResults.hits(query, model).first?.run(); query = "" }.onExitCommand { query = ""; searching = false }
             Text("⌘K").font(.system(size: 10, weight: .semibold)).foregroundStyle(Ink.soft).padding(.horizontal, 6).frame(height: 18).background(Ink.line, in: RoundedRectangle(cornerRadius: 5))
-        }.padding(.horizontal, 13).frame(height: 32).background(Ink.raised, in: Capsule()).overlay(Capsule().strokeBorder(Ink.line.opacity(0.75)))
+        }.padding(.horizontal, 13).frame(height: 32).glass(Capsule()).overlay { if Ink.theme == .dock { Capsule().strokeBorder(Ink.line.opacity(0.75)) } }
     }
     private var shortcuts: some View {
         let picks = [Tool.calendar, .stats, .weather, .files, .notes, .clipboard].filter(settings.isOn).prefix(4)
@@ -138,7 +138,7 @@ struct TaskCard: View {
             }.frame(height: 28)
             let rows = done ? finished : todos.open
             if rows.isEmpty { Text(done ? "Nothing finished yet" : "Nothing left for today").font(.system(size: 12)).foregroundStyle(Ink.soft).padding(.leading, 6).frame(height: 28) } else {
-                ScrollView { LazyVStack(spacing: 0) { ForEach(rows) { t in TaskRow(todo: t) { undo = t.id } } } }.scrollBounceBehavior(.basedOnSize)
+                Scroller { LazyVStack(spacing: 0) { ForEach(rows) { t in TaskRow(todo: t) { undo = t.id } } } }.scrollBounceBehavior(.basedOnSize)
             }
             HStack(spacing: 9) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.soft).frame(width: 16)
@@ -202,7 +202,7 @@ struct SearchResults: View {
     var body: some View {
         let list = Self.hits(query, model)
         if list.isEmpty { Empty(symbol: "magnifyingglass", title: "Nothing for “\(query)”", detail: "Search covers tools, tasks, today's events, notes, copies and emoji.") } else {
-            ScrollView {
+            Scroller {
                 LazyVStack(spacing: 3) {
                     ForEach(list) { h in
                         Button { h.run(); done() } label: {

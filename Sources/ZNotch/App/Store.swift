@@ -32,7 +32,8 @@ enum Disk {
     }
 }
 
-struct Place: Codable, Equatable { var name: String, latitude: Double, longitude: Double }
+/// `auto` marks the place macOS found, which follows you; a city you picked stays.
+struct Place: Codable, Equatable { var name: String, latitude: Double, longitude: Double, auto: Bool? = nil }
 enum Look: String, Codable, CaseIterable { case system = "Auto", light = "Light", dark = "Dark" }
 
 /// Dock is a black (or white) panel with a row of app tiles. The others have a moving scene and are always dark. The raw values are what is saved.
@@ -72,6 +73,8 @@ struct Preferences: Codable, Equatable {
     var agentSound = true
     /// Play a theme's own music while the panel is open.
     var themeMusic = true
+    /// Cards the picture of a theme shines through; off makes them solid.
+    var glass = true
     /// Where Claude and Copilot start when you hand them a task.
     var agentFolder: String?
 }
@@ -86,7 +89,7 @@ extension Preferences {
         focusMinutes = get(.focusMinutes, d.focusMinutes); fahrenheit = get(.fahrenheit, d.fahrenheit); place = try? c.decodeIfPresent(Place.self, forKey: .place)
         clipboardPaused = get(.clipboardPaused, d.clipboardPaused); skinTone = get(.skinTone, d.skinTone); recentEmoji = get(.recentEmoji, d.recentEmoji); welcomed = get(.welcomed, d.welcomed)
         meetingLeads = get(.meetingLeads, d.meetingLeads); meetingSound = get(.meetingSound, d.meetingSound); hiddenCalendars = get(.hiddenCalendars, d.hiddenCalendars); meetingVoice = get(.meetingVoice, d.meetingVoice)
-        themeMusic = get(.themeMusic, d.themeMusic); agentAlerts = get(.agentAlerts, d.agentAlerts); agentSound = get(.agentSound, d.agentSound); agentFolder = try? c.decodeIfPresent(String.self, forKey: .agentFolder)
+        themeMusic = get(.themeMusic, d.themeMusic); glass = get(.glass, d.glass); agentAlerts = get(.agentAlerts, d.agentAlerts); agentSound = get(.agentSound, d.agentSound); agentFolder = try? c.decodeIfPresent(String.self, forKey: .agentFolder)
     }
 }
 

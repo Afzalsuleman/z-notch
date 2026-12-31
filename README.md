@@ -54,6 +54,8 @@ Themes, under Settings > Theme. **Dock** is plain black or white. The others hav
 - **Iron Man**: the clip in `Assets/iron` in a loop behind the panel. Colours, tiles and icons are taken from the clip.
 - **My video**: any video file you choose plays in a loop behind the panel, without sound and only while the panel is open. Colours, tiles and icons are taken from the clip. It is copied to `~/Library/Application Support/Perch/videos`.
 
+The cards are glass: the picture shines through, blurred. Settings > **Glass cards** makes them solid.
+
 The scenes are drawn by the graphics chip (`Shaders.swift`) and stop 25 seconds after you last touched the panel. Fan themes for private use, with no connection to the owners of those names.
 
 The Harry Potter, Doomsday and Iron Man themes use pictures, a clip and music that belong to other people. They are not covered by this project and are meant for private use only. `scripts/build.sh` copies them from `Assets` into the app. A theme whose files are missing is not offered; Dock and My video always work:
@@ -71,16 +73,16 @@ To make the layers again: `scripts/rings.py Assets/sources/potter.jpg Assets/pot
 | --- | --- |
 | Home | Next meeting countdown, quick tasks, what's left on your AI plans, Music/Spotify with cover (Music only), seek bar and 15-second skips |
 | To-dos, Timers | Focus sessions, countdowns, stopwatches, repeating reminders |
-| Calendar | Events and due reminders from every account in System Settings > Internet Accounts (Google, Microsoft Exchange/365, iCloud). A flag, a chirp and (2 minutes before) a spoken reminder announce meetings 5 and 2 minutes before and at the start, with a Join button for video calls |
-| Weather | Open-Meteo, 10 days. You pick a city; location is never requested |
+| Calendar | Events and due reminders from every account in System Settings > Internet Accounts (Google, Microsoft Exchange/365, iCloud). A flag, a chirp and (2 minutes before) a spoken reminder announce meetings 5 and 2 minutes before and at the start, with a Join button for video calls. To try it: Calendar > the settings button > **Test now**, or **Test for real** for a made-up meeting with every alert at its real time. The voice stays quiet while the microphone is in use |
+| Weather | Open-Meteo, 10 days. Type the first letters of a city and pick it, or let macOS find where you are; then the weather follows you |
 | This Mac, Screen time | Screen time counts from the day you install Z Notch |
-| Clipboard | Text, links, colours, images, files. Skips copies that password managers mark private |
+| Clipboard | Text, links, colours, images, files. Skips copies that password managers mark private. Click a tile to copy it: it says so, moves to the front and stays marked while it is on your clipboard |
 | Files | Convert JPG, PNG, HEIC, PDF; resize, compress, remove metadata. Never overwrites |
 | Notes, Emoji, Ticker, Sounds | Sounds are generated live |
 | AI usage | What's left of your Claude and Copilot plans, plus token history from the logs Claude Code and the Copilot CLI keep on this Mac. Cost at API prices and Copilot tokens left are estimates |
 
 ## Privacy
-Data stays in `~/Library/Application Support/Perch` as files only you can read (not encrypted). Z Notch itself contacts only open-meteo.com (city search, forecast). Plan limits come from the `claude` and `copilot` command-line tools you are signed in to; Z Notch never reads their credentials.
+Data stays in `~/Library/Application Support/Perch` as files only you can read (not encrypted). Z Notch itself contacts open-meteo.com for the forecast, with coordinates rounded to about a kilometre, and Apple Maps for city names: it gets the letters you type, or your position if you allow location. Location is optional. Plan limits come from the `claude` and `copilot` command-line tools you are signed in to; Z Notch never reads their credentials.
 
 ## Known limits
 - macOS still shows its own volume and brightness overlay next to Z Notch's. Keyboard backlight is not shown.

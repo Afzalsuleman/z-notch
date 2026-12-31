@@ -59,6 +59,12 @@ final class FilmView: NSView {
     private let base = CALayer(), screen = AVPlayerLayer(), shade = CAGradientLayer(), player = AVQueuePlayer()
     private var looper: AVPlayerLooper?
     var isPlaying: Bool { player.rate > 0 }
+    /// The one on screen; the glass borrows its player.
+    private(set) static weak var current: FilmView?
+    func lend(_ still: CALayer, _ other: AVPlayerLayer, _ fade: CAGradientLayer) {
+        still.contents = base.contents; still.contentsGravity = .resizeAspectFill; still.masksToBounds = true; other.player = player; other.videoGravity = .resizeAspectFill; fade.colors = shade.colors; fade.locations = shade.locations
+    }
+    func area(_ b: CGRect) -> CGRect { CGRect(x: 0, y: 0, width: b.width, height: aspect > 1 ? min(b.height, b.width / aspect) : b.height) }
 
     init(_ film: Film) {
         super.init(frame: .zero); wantsLayer = true; layer?.masksToBounds = true; layer?.backgroundColor = NSColor(Ink.card).cgColor
@@ -67,6 +73,7 @@ final class FilmView: NSView {
         let c = NSColor(Ink.card); shade.colors = [c.withAlphaComponent(0.55), c.withAlphaComponent(0), c.withAlphaComponent(0), c].map(\.cgColor); shade.locations = [0, 0.12, 0.62, 1]
         for l in [base, screen, shade] as [CALayer] { layer?.addSublayer(l) }
         player.isMuted = true; player.preventsDisplaySleepDuringVideoPlayback = false; player.allowsExternalPlayback = false
+        Self.current = self
         if let u = film.clip { looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: u)) }
     }
     private var aspect: CGFloat = 16 / 9
@@ -74,7 +81,7 @@ final class FilmView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ p: NSPoint) -> NSView? { nil }
     override func layout() {
-        super.layout(); let r = CGRect(x: 0, y: 0, width: bounds.width, height: aspect > 1 ? min(bounds.height, bounds.width / aspect) : bounds.height)
+        super.layout(); let r = area(bounds)
         CATransaction.begin(); CATransaction.setDisableActions(true); for l in [base, screen, shade] as [CALayer] { l.frame = r }; CATransaction.commit()
     }
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); if window != nil { player.play() } else { player.pause() } }

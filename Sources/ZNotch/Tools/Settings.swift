@@ -76,11 +76,11 @@ struct SettingsView: View {
                                 Image(systemName: t.symbol).font(.system(size: 12)).foregroundStyle(on ? Ink.mark : Ink.soft).frame(width: 18)
                                 VStack(alignment: .leading, spacing: 0) { Text(t.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.text); Text(t.blurb).font(.system(size: 9)).foregroundStyle(Ink.soft).lineLimit(1) }
                                 Spacer(minLength: 0); Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 12)).foregroundStyle(on ? Ink.moss : Ink.soft)
-                            }.padding(.horizontal, 8).frame(height: 31).background(Ink.raised, in: RoundedRectangle(cornerRadius: 8))
+                            }.padding(.horizontal, 8).frame(height: 31).glass(RoundedRectangle(cornerRadius: 8))
                         }.buttonStyle(.plain).accessibilityLabel(t.title).accessibilityValue(on ? "on" : "off")
                     }
                 }.frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 7) {
                     Text("Theme").h1()
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                         ForEach(Theme.offered, id: \.self) { t in
@@ -91,7 +91,7 @@ struct SettingsView: View {
                             }.buttonStyle(.plain).accessibilityLabel("\(t.title) theme").accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
-                    if ThemeMusic.file(settings.p.theme) != nil { Toggle("Theme music", isOn: $settings.p.themeMusic) }
+                    if settings.p.theme != .dock { HStack(spacing: 12) { Toggle("Glass cards", isOn: $settings.p.glass); if ThemeMusic.file(settings.p.theme) != nil { Toggle("Theme music", isOn: $settings.p.themeMusic) } } }
                     if settings.p.theme == .film { HStack { Text("No sound").small(); Spacer(); Button("Change video") { model.chooseFilm() }.buttonStyle(Pill()) } }
                     if let p = film.problem { Text(p).font(.system(size: 10)).foregroundStyle(Ink.coral) }
                     if settings.p.theme == .dock { Text("Appearance").h1(); Choice(options: Look.allCases, title: \.rawValue, pick: $settings.p.look) }
@@ -104,7 +104,7 @@ struct SettingsView: View {
                     if let error { Text(error).font(.system(size: 10)).foregroundStyle(Ink.coral) }
                     Text("⌃⌥P opens Z Notch from anywhere.").small()
                     HStack { Button("Show data") { NSWorkspace.shared.open(Disk.folder) }.buttonStyle(Pill()); Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Pill()) }
-                }.toggleStyle(.checkbox).font(.system(size: 11)).foregroundStyle(Ink.text).padding(10).frame(width: 226, alignment: .leading).background(Ink.raised, in: RoundedRectangle(cornerRadius: 12))
+                }.toggleStyle(.checkbox).font(.system(size: 11)).foregroundStyle(Ink.text).padding(10).frame(width: 226, alignment: .leading).glass(RoundedRectangle(cornerRadius: 12))
             }
         }
     }

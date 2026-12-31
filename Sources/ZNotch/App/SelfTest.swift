@@ -35,7 +35,11 @@ import SwiftUI
         copy("secret", "org.nspasteboard.ConcealedType"); m.settings.p.clipboardPaused = true; copy("paused"); m.settings.p.clipboardPaused = false; m.clipboard.poll()
         m.settings.p.off = [.clipboard]; copy("off"); m.settings.p.off = []; m.clipboard.poll()
         check("passwords, paused and switched-off copies are not kept", m.clipboard.clips.count == 2)
-        m.clipboard.copy(m.clipboard.clips[1]); m.clipboard.poll(); check("copying back works", board.string(forType: .string) == "https://example.com" && m.clipboard.clips.count == 2)
+        let back = m.clipboard.clips[1]; m.open(.clipboard); m.clipboard.pick(back); check("a clicked clip is copied and its tile says so", board.string(forType: .string) == "https://example.com" && m.clipboard.copied == back.id && m.clipboard.current == back.id)
+        wait(1.6); m.clipboard.poll(); check("then it is the first one, still marked", m.clipboard.copied == nil && m.clipboard.clips.first?.id == back.id && m.clipboard.clips.count == 2 && m.clipboard.current == back.id)
+        let lost = Clip(kind: .image, text: "1 × 1", image: "gone.png"); m.clipboard.clips.append(lost); m.clipboard.pick(lost); check("a lost picture is not called copied", m.clipboard.failed && board.string(forType: .string) == "https://example.com" && m.clipboard.current == back.id)
+        wait(1.9); m.clipboard.delete(lost); check("and it stays where it was", m.clipboard.clips.first?.id == back.id && m.clipboard.clips.count == 2)
+        copy("new"); check("a new copy takes the mark over", m.clipboard.current == m.clipboard.clips.first?.id && m.clipboard.clips.first?.text == "new"); m.open(.home)
 
         let t = Todos(); t.add("  write tests "); t.add(" "); check("to-dos survive a restart", Todos().items.map(\.title) == ["write tests"])
         var now = Date(); let begin = now.addingTimeInterval(400), call = Meeting(id: "x", title: "Standup", start: begin, end: begin.addingTimeInterval(900), link: URL(string: "https://zoom.us/j/1"))
@@ -44,9 +48,22 @@ import SwiftUI
         now = begin.addingTimeInterval(-299); m.meetings.update([call], now: now); wait(0.2); check("then a flag drops from the notch", m.panel.flag?.lead == 5 && n.windowFrame.height == m.panel.notch.height + RootView.flagHeight)
         n.track(at: NSPoint(x: s.midX, y: s.maxY - 50), pressed: false); wait(0.3); check("pointing at the flag keeps its buttons usable", !m.panel.expanded)
         m.meetings.dismiss(); wait(0.2); check("after dismissing, the countdown stays beside the notch", m.panel.flag == nil && m.panel.soon == call && n.windowFrame.height == m.panel.notch.height && n.windowFrame.width > narrow)
-        m.meetings.update([call], now: begin.addingTimeInterval(-119)); check("2 minute flag, spoken once", m.panel.flag?.lead == 2 && (said == ["Hey boss, Standup is up in 2 minutes."] || Voice.microphoneInUse)); m.meetings.dismiss()
+        m.meetings.update([call], now: begin.addingTimeInterval(-119)); check("2 minute flag, spoken once", m.panel.flag?.lead == 2 && (said == ["Hey boss, there is an upcoming meeting in 2 minutes. Standup."] || Voice.microphoneInUse)); m.meetings.dismiss()
         m.meetings.update([call], now: begin.addingTimeInterval(1)); check("start flag", m.panel.flag?.lead == 0); m.meetings.dismiss()
         m.meetings.update([], now: begin.addingTimeInterval(120)); wait(0.2); check("and the notch is itself again", n.windowFrame.width == narrow)
+        do { // the made-up meeting takes the same way as a real one
+            let t0 = Date(); said = []; m.meetings.rehearse(now: t0); check("test meeting: a flag at once", m.panel.flag?.meeting.id == "trial" && m.panel.flag?.lead == 5 && said.isEmpty); m.meetings.dismiss()
+            m.meetings.update([], now: t0.addingTimeInterval(29)); check("test meeting: no voice before its time", said.isEmpty && m.panel.flag == nil)
+            m.meetings.update([], now: t0.addingTimeInterval(31)); check("test meeting: the voice 2 minutes before, with a flag", (said == ["Hey boss, there is an upcoming meeting in 2 minutes. Test meeting."] || Voice.microphoneInUse) && m.panel.flag?.lead == 2); m.meetings.dismiss()
+            m.meetings.update([], now: t0.addingTimeInterval(151)); m.meetings.dismiss(); m.meetings.update([], now: t0.addingTimeInterval(212)); wait(0.2)
+            check("test meeting: gone afterwards", m.meetings.trial == nil && m.panel.flag == nil && m.panel.soon == nil)
+        }
+        do { // needs the internet; without it the older search answers with an error instead
+            let had = m.settings.p.place; m.settings.p.place = nil; m.weather.suggest("beng"); for _ in 0..<60 where m.weather.cities.isEmpty && m.weather.error == nil { wait(0.1) }
+            check("cities are suggested from the first letters (\(m.weather.cities.first?.name ?? m.weather.error ?? "nothing"))", m.weather.cities.contains { $0.name.hasPrefix("Beng") } || m.weather.error?.contains("didn't work") == true)
+            if let c = m.weather.cities.first { var done: Bool?; Task { done = await m.weather.pick(c) }; for _ in 0..<80 where done == nil { wait(0.1) }; check("picking one sets the city", done == true && m.settings.p.place.map { c.name.hasPrefix($0.name) && abs($0.latitude) > 0 && $0.auto == nil } == true) }
+            m.weather.locate(); check("tests never ask for the location", !m.weather.locating); m.weather.suggest(""); m.settings.p.place = had
+        }
         check("chirp sound is playable", NSSound(data: Chirp.wav(count: 2)) != nil)
 
         // Claude and Copilot, with made-up status files that belong to this test's own process.
@@ -117,7 +134,7 @@ import SwiftUI
         for t in Theme.offered where t != .dock && !t.isFilm {
             Painter.shared.prepareNow(t); check("\(t.title): the scene compiles and has its own icon", Painter.shared.pipes[t] != nil && Painter.shared.icon(t, size: 18) != nil)
             check("\(t.title): every app tile has a symbol", Tool.allCases.allSatisfy { NSImage(systemSymbolName: $0.symbol(in: t), accessibilityDescription: nil) != nil })
-            m.settings.p.theme = t; m.open(.notes); wait(0.7); m.play.patience = 1
+            m.settings.p.theme = t; m.open(.notes); wait(0.7); m.play.patience = 1; for _ in 0..<40 where m.play.awake { wait(0.1) } // start from a sleeping scene
             let w = NSApp.windows.first { $0 is NotchPanel && $0.isVisible }, size = NotchController.open(m)
             func click(_ x: CGFloat, _ y: CGFloat) { for k in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { if let w, let e = NSEvent.mouseEvent(with: k, location: NSPoint(x: x, y: w.frame.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { w.sendEvent(e) } }; wait(0.5) }
             click(size.width / 2, size.height - 62); check("\(t.title): a click on an empty spot plays", m.play.shots.count == 1 && m.play.awake)

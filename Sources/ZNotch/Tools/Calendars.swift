@@ -28,7 +28,7 @@ struct CalendarSetup: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack { Text("Calendars").h1(); Spacer(); Button("Add Google or Microsoft") { CalendarStore.openAccounts() }.buttonStyle(Pill(on: true)) }
                     Text("Choose Google, or Microsoft Exchange for Outlook and Microsoft 365. Sign in, leave Calendars on, and repeat for each account.").small().fixedSize(horizontal: false, vertical: true)
-                    ScrollView {
+                    Scroller {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(store.accounts) { a in
                                 Text(a.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft).padding(.top, 5)
@@ -52,7 +52,8 @@ struct CalendarSetup: View {
                     Divider()
                     Toggle("Play a chirp", isOn: $settings.p.meetingSound)
                     Toggle("Say it out loud, 2 minutes before", isOn: $settings.p.meetingVoice)
-                    Button("Show me one") { meetings.preview() }.buttonStyle(Pill())
+                    HStack(spacing: 6) { Button("Test now") { meetings.preview() }.buttonStyle(Pill()); Button("Test for real") { meetings.rehearse() }.buttonStyle(Pill()).disabled(meetings.trial != nil).help("A made-up meeting in 2½ minutes, with every alert at its real time") }
+                    if meetings.trial != nil { Text("A test meeting is on its way. The voice comes 2 minutes before it.").small().fixedSize(horizontal: false, vertical: true) }
                     Spacer(minLength: 0)
                 }.toggleStyle(.checkbox).font(.system(size: 12)).foregroundStyle(Ink.text)
             }.frame(width: 236)

@@ -237,7 +237,7 @@ struct DockCalendar: View {
         Text(name).eyebrow().plate()
         if let e = store.error { Text(e).font(.system(size: 11)).foregroundStyle(Ink.coral) }
         if store.items.isEmpty { Empty(symbol: "calendar", title: "Nothing scheduled", detail: "Press + to add an event.") } else {
-            ScrollView { LazyVStack(spacing: 6) { ForEach(store.items) { row($0) } } }
+            Scroller { LazyVStack(spacing: 6) { ForEach(store.items) { row($0) } } }
         }
     }
     private func row(_ a: Agenda) -> some View {
@@ -296,7 +296,7 @@ struct DockTimers: View {
     private let green = Ink.green(0x2FBF55)
     var body: some View {
         Screen(tool: .timers) {
-            if !timers.running.isEmpty { HStack(spacing: 5) { Circle().fill(Ink.moss).frame(width: 6, height: 6); Text("\(timers.running.count) running") }.font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).background(Ink.raised, in: Capsule()) }
+            if !timers.running.isEmpty { HStack(spacing: 5) { Circle().fill(Ink.moss).frame(width: 6, height: 6); Text("\(timers.running.count) running") }.font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).glass(Capsule()) }
         } content: { HStack(spacing: 10) { setup.frame(width: 226); list } }
     }
     private var length: Double { Double(value) * unit.seconds }
@@ -324,7 +324,7 @@ struct DockTimers: View {
 
     private var list: some View {
         let ready = [NotchTimer(name: "Pomodoro", kind: .countdown, length: 1500, hue: 1), NotchTimer(name: "Stopwatch", kind: .stopwatch, hue: 2), NotchTimer(name: "Hydration", kind: .reminder, length: 3600, hue: 3)].filter { p in !timers.items.contains { $0.name == p.name } }
-        return ScrollView {
+        return Scroller {
             VStack(spacing: 8) {
                 TimelineView(.periodic(from: .now, by: 0.5)) { c in VStack(spacing: 8) { ForEach(timers.items) { active($0, c.date) } } }
                 ForEach(ready) { idle($0) }
@@ -378,33 +378,51 @@ struct DockWeather: View {
             if settings.p.place != nil, !changing, let f = weather.forecast, let p = settings.p.place { report(f, p) }
             else if settings.p.place == nil || changing { search }
             else { Empty(symbol: "cloud.sun", title: weather.error == nil ? "Loading the forecast" : "No forecast", detail: weather.error ?? "One moment.", button: weather.error == nil ? nil : ("Try again", { Task { await weather.refresh(force: true) } })) }
-        }.task { await weather.refresh() }
+        }.task { weather.locateFirst(); await weather.refresh() }
     }
     private var search: some View {
-        VStack(spacing: 8) {
-            HStack { SearchBox(prompt: "City name, then Return", text: $query, height: 32).onSubmit { Task { await weather.search(query) } }; if changing { Button("Cancel") { changing = false }.buttonStyle(Cap()) } }
-            if let e = weather.error { Text(e).font(.system(size: 11)).foregroundStyle(Ink.coral) }
-            if weather.cities.isEmpty { Empty(symbol: "mappin.and.ellipse", title: "Where are you?", detail: "Pick a city. Z Notch never asks for your location; only the city's coordinates go to Open-Meteo.") } else {
-                ForEach(weather.cities) { c in Button { weather.pick(c); changing = false } label: { HStack { Text(c.name).h1(); Text([c.admin1, c.country].compactMap { $0 }.joined(separator: ", ")).small(); Spacer() }.padding(.horizontal, 12).frame(height: 38).card(11).contentShape(Rectangle()) }.buttonStyle(.plain) }; Spacer(minLength: 0)
+        VStack(spacing: 7) {
+            HStack {
+                SearchBox(prompt: "Start typing a city", text: $query, height: 32).onChange(of: query) { weather.suggest(query) }.onSubmit { if let c = weather.cities.first { choose(c) } else { Task { await weather.search(query) } } }
+                Button { weather.locate() } label: { HStack(spacing: 5) { if weather.locating { ProgressView().controlSize(.mini) } else { Image(systemName: "location.fill").font(.system(size: 9)) }; Text("Use my location") } }.buttonStyle(Cap(fill: Ink.brand, height: 30)).disabled(weather.locating)
+                if changing { Button("Cancel") { leave() }.buttonStyle(Cap(height: 30)) }
             }
-        }
+            if let e = weather.error {
+                HStack(spacing: 8) { Text(e).font(.system(size: 11)).foregroundStyle(Ink.coral); if weather.locationOff { Button("Open Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!) }.buttonStyle(Cap(height: 22)) } }.plate()
+            }
+            if weather.cities.isEmpty { Empty(symbol: "mappin.and.ellipse", title: weather.locating ? "Finding you" : "Where are you?", detail: weather.locating ? "If macOS asks, choose Allow. You can also type a city." : "Type the first letters of your city, or use your location. Open-Meteo only gets rounded coordinates.") } else {
+                ForEach(weather.cities) { c in Button { choose(c) } label: { HStack { Text(c.name).h1(); Text(c.detail).small(); Spacer() }.lineLimit(1).padding(.horizontal, 12).frame(height: 38).card(11).contentShape(Rectangle()) }.buttonStyle(.plain) }; Spacer(minLength: 0)
+            }
+        }.onChange(of: settings.p.place) { leave() }
     }
+    private func choose(_ c: Weather.City) { Task { if await weather.pick(c) { leave() } } }
+    private func leave() { changing = false; query = ""; weather.suggest("") }
     private func sky(_ f: Forecast) -> [Color] {
         if f.current.is_day == 0 { return [Ink.lamp(0x141B3C), Ink.lamp(0x3A4670)] }
         return f.current.weather_code >= 3 ? [Ink.lamp(0x59636F), Ink.lamp(0x7C8794)] : [Ink.lamp(0x2169B8), Ink.lamp(0x5B9FD4)]
     }
     private func label(_ f: Forecast, _ t: Double, _ format: String) -> String { let d = DateFormatter(); d.timeZone = TimeZone(identifier: f.timezone) ?? .current; d.setLocalizedDateFormatFromTemplate(format); return d.string(from: Date(timeIntervalSince1970: t)) }
-    private func glass<V: View>(@ViewBuilder _ v: () -> V) -> some View { v().background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }
-    private func symbol(_ code: Int?, day: Bool = true, _ size: CGFloat) -> some View { Image(systemName: Weather.describe(code ?? -1, day: day).1).symbolRenderingMode(.multicolor).font(.system(size: size)) }
+    private var plain: Bool { Ink.theme == .dock }
+    private func glass<V: View>(@ViewBuilder _ v: () -> V) -> some View { v().background(plain ? .black.opacity(0.22) : Ink.text.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+    /// White clouds would vanish on a light theme, so there the parts of a symbol get the theme's own colours.
+    @ViewBuilder private func symbol(_ code: Int?, day: Bool = true, _ size: CGFloat) -> some View {
+        let name = Weather.describe(code ?? -1, day: day).1, i = Image(systemName: name)
+        if Ink.theme != .potter { i.symbolRenderingMode(.multicolor).font(.system(size: size)) } else {
+            let sun = Ink.lamp(0xD98A12), cloud = Ink.lamp(0x6F7F8C), rest = Ink.sky
+            i.symbolRenderingMode(.palette).font(.system(size: size)).foregroundStyle(name.hasPrefix("sun") ? sun : name.hasPrefix("moon") ? rest : cloud, name.contains("sun") || name.contains("bolt") ? sun : rest, rest)
+        }
+    }
 
-    private func report(_ f: Forecast, _ place: Place) -> some View {
-        HStack(spacing: 12) { now(f, place).frame(width: 184); VStack(spacing: 10) { hourly(f); daily(f) } }
-            .foregroundStyle(.white).padding(12).frame(maxHeight: .infinity).background(LinearGradient(colors: sky(f), startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    /// The sky itself in Dock. In a picture theme one pane of glass, so the picture stays the picture.
+    @ViewBuilder private func report(_ f: Forecast, _ place: Place) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let all = HStack(spacing: 12) { now(f, place).frame(width: 184); VStack(spacing: 10) { hourly(f); daily(f) } }.padding(12).frame(maxHeight: .infinity)
+        if plain { all.foregroundStyle(.white).background(LinearGradient(colors: sky(f), startPoint: .top, endPoint: .bottom), in: shape) } else { all.foregroundStyle(Ink.text).glass(shape) }
     }
     private func now(_ f: Forecast, _ place: Place) -> some View {
         let about = Weather.describe(f.current.weather_code, day: f.current.is_day == 1), rain = f.daily.precipitation_probability_max?.first ?? nil, uv = f.daily.uv_index_max?.first ?? nil
         return VStack(alignment: .leading, spacing: 3) {
-            Button { changing = true } label: { HStack(spacing: 5) { Image(systemName: "location.fill").font(.system(size: 10)); Text(place.name).font(.system(size: 15, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7) }.contentShape(Rectangle()) }.buttonStyle(.plain).help("Change city")
+            Button { changing = true } label: { HStack(spacing: 5) { Image(systemName: place.auto == true ? "location.fill" : "mappin").font(.system(size: 10)); Text(place.name).font(.system(size: 15, weight: .semibold)).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).opacity(0.7) }.contentShape(Rectangle()) }.buttonStyle(.plain).help("Change city")
             Text(label(f, Date().timeIntervalSince1970, "EEEE d MMM")).font(.system(size: 11, weight: .medium)).opacity(0.85)
             Text(weather.degrees(f.current.temperature_2m)).font(.system(size: 62, weight: .thin)).frame(height: 66)
             HStack(spacing: 6) { symbol(f.current.weather_code, day: f.current.is_day == 1, 14); Text(about.0).font(.system(size: 14, weight: .semibold)) }
@@ -424,8 +442,8 @@ struct DockWeather: View {
         return glass {
             VStack(alignment: .leading, spacing: 7) {
                 Label(change.map { "\(Weather.describe(f.hourly.weather_code[$0] ?? -1).0) expected around \(label(f, f.hourly.time[$0], "j"))." } ?? "No change expected in the next day.", systemImage: "clock").font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                Divider().overlay(.white.opacity(0.2))
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 17) { ForEach(hours, id: \.self) { i in VStack(spacing: 6) { Text(label(f, f.hourly.time[i], "j")).font(.system(size: 10, weight: .semibold)); symbol(f.hourly.weather_code[i], 14).frame(height: 16); Text(weather.degrees(f.hourly.temperature_2m[i])).font(.system(size: 12, weight: .semibold)) } } } }
+                Divider().overlay(plain ? .white.opacity(0.2) : Ink.text.opacity(0.18))
+                Scroller(.horizontal, showsIndicators: false) { HStack(spacing: 17) { ForEach(hours, id: \.self) { i in VStack(spacing: 6) { Text(label(f, f.hourly.time[i], "j")).font(.system(size: 10, weight: .semibold)); symbol(f.hourly.weather_code[i], 14).frame(height: 16); Text(weather.degrees(f.hourly.temperature_2m[i])).font(.system(size: 12, weight: .semibold)) } } } }
             }.padding(10)
         }
     }
@@ -438,9 +456,9 @@ struct DockWeather: View {
                     let a = f.daily.temperature_2m_min[i], b = f.daily.temperature_2m_max[i], wet = f.daily.precipitation_probability_max.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? 0
                     HStack(spacing: 8) {
                         Text(i == 0 ? "Today" : label(f, f.daily.time[i], "EEE")).font(.system(size: 12, weight: .semibold)).frame(width: 44, alignment: .leading)
-                        symbol(f.daily.weather_code[i], 13).frame(width: 20); Text(wet >= 20 ? "\(Int(wet))%" : "").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.lamp(0x9FE0FF)).frame(width: 26, alignment: .leading)
+                        symbol(f.daily.weather_code[i], 13).frame(width: 20); Text(wet >= 20 ? "\(Int(wet))%" : "").font(.system(size: 9, weight: .bold)).foregroundStyle(plain ? Ink.lamp(0x9FE0FF) : Ink.sky).frame(width: 26, alignment: .leading)
                         Text(weather.degrees(a)).font(.system(size: 12, weight: .semibold)).opacity(0.7).frame(width: 28, alignment: .trailing)
-                        GeometryReader { g in Capsule().fill(.black.opacity(0.25)); if let a, let b { Capsule().fill(LinearGradient(colors: [Ink.lamp(0x6CCB8B), Ink.lamp(0xE7CF4F), Ink.lamp(0xF0A33C)], startPoint: .leading, endPoint: .trailing)).frame(width: max(5, g.size.width * (b - a) / span)).offset(x: g.size.width * (a - lo) / span) } }.frame(height: 4)
+                        GeometryReader { g in Capsule().fill(plain ? .black.opacity(0.25) : Ink.text.opacity(0.16)); if let a, let b { Capsule().fill(LinearGradient(colors: [Ink.lamp(0x6CCB8B), Ink.lamp(0xE7CF4F), Ink.lamp(0xF0A33C)], startPoint: .leading, endPoint: .trailing)).frame(width: max(5, g.size.width * (b - a) / span)).offset(x: g.size.width * (a - lo) / span) } }.frame(height: 4)
                         Text(weather.degrees(b)).font(.system(size: 12, weight: .semibold)).frame(width: 28, alignment: .trailing)
                     }.frame(maxHeight: .infinity)
                 }

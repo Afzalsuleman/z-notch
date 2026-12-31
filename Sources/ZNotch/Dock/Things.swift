@@ -3,7 +3,7 @@ import ZNotchCore
 import SwiftUI
 
 /// Small status capsule used in headers.
-private struct Status: View { let text: String; var tint = Ink.moss; var body: some View { HStack(spacing: 5) { Circle().fill(tint).frame(width: 6, height: 6); Text(text) }.font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).background(Ink.raised, in: Capsule()) } }
+private struct Status: View { let text: String; var tint = Ink.moss; var body: some View { HStack(spacing: 5) { Circle().fill(tint).frame(width: 6, height: 6); Text(text) }.font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).glass(Capsule()) } }
 private func size(_ n: Int) -> String { ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
 
 // MARK: - Clipboard
@@ -14,7 +14,6 @@ struct DockClipboard: View {
     @EnvironmentObject var settings: Settings
     @State private var filter = Filter.all
     @State private var query = ""
-    @State private var copied: UUID?
     @State private var hover: UUID?
     private let symbols: [Filter: String] = [.all: "tray.full", .pinned: "pin.fill", .text: "text.alignleft", .link: "link", .color: "paintpalette", .image: "photo", .file: "doc"]
     var body: some View {
@@ -26,14 +25,18 @@ struct DockClipboard: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 7) {
                     SearchBox(prompt: "Search clips", text: $query).frame(width: 158)
-                    ScrollView(.horizontal, showsIndicators: false) {
+                    Scroller(.horizontal, showsIndicators: false) {
                         HStack(spacing: 4) { ForEach(Filter.allCases, id: \.self) { f in let on = filter == f
-                            Button { filter = f } label: { Label(f.rawValue, systemImage: symbols[f]!).font(.system(size: 11, weight: .semibold)).foregroundStyle(on ? Ink.lamp(0x141416) : Ink.text).padding(.horizontal, 9).frame(height: 24).background(on ? Ink.lamp(0xDCDCE0) : Ink.raised, in: Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                            Button { filter = f } label: { Label(f.rawValue, systemImage: symbols[f]!).font(.system(size: 11, weight: .semibold)).foregroundStyle(on ? Ink.lamp(0x141416) : Ink.text).padding(.horizontal, 9).frame(height: 24).background { if on { Capsule().fill(Ink.lamp(0xDCDCE0)) } else { Color.clear.glass(Capsule()) } } }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
                         } }
                     }
                 }
                 if shown.isEmpty { Empty(symbol: "list.clipboard", title: board.clips.isEmpty ? "Nothing copied yet" : "No matches", detail: "Copies are kept on this Mac only. Anything a password manager marks private is never recorded.") } else {
-                    ScrollView(.horizontal, showsIndicators: false) { LazyHStack(spacing: 10) { ForEach(shown) { card($0) } }.padding(1) }
+                    ScrollViewReader { r in
+                        Scroller(.horizontal, showsIndicators: false) { LazyHStack(spacing: 10) { ForEach(shown) { card($0).id($0.id) } }.padding(1) }
+                            // The copied tile moves to the front, so go there with it.
+                            .onChange(of: board.copied) { old, new in if old != nil, new == nil, !board.failed, let first = shown.first { withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { r.scrollTo(first.id, anchor: .leading) } } }
+                    }
                 }
             }
         }
@@ -42,18 +45,19 @@ struct DockClipboard: View {
     private func card(_ c: Clip) -> some View {
         let t = tint(c.kind), files = c.text.split(separator: "\n").count
         let name = c.kind == .file ? (files == 1 ? "File" : "\(files) Files") : [.text: "Text", .link: "Link", .color: "Colour", .image: "Image"][c.kind]!
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous), said = board.copied == c.id, live = board.current == c.id
         return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) { Text(name).font(.system(size: 12, weight: .semibold)); Text(copied == c.id ? "Copied" : c.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))).font(.system(size: 10)).opacity(0.85) }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) { Text(name).font(.system(size: 12, weight: .semibold)); Text(-c.date.timeIntervalSinceNow < 45 ? "Just now" : c.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))).font(.system(size: 10)).opacity(0.85) }.lineLimit(1)
                 Spacer(minLength: 0)
                 if hover == c.id || c.pinned { IconButton(c.pinned ? "pin.fill" : "pin", c.pinned ? "Unpin" : "Pin", tint: .white, size: 10) { board.pin(c.id) } }
                 if hover == c.id { IconButton("trash.fill", "Delete", tint: .white, size: 10) { board.delete(c) } }
                 else if let s = c.source, let icon = Self.icon(s) { Image(nsImage: icon).resizable().frame(width: 22, height: 22) }
             }.foregroundStyle(.white).padding(.horizontal, 10).frame(height: 40).background(LinearGradient(colors: [t, t.opacity(0.75)], startPoint: .top, endPoint: .bottom)).background(.black)
             content(c).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: c.kind == .text || c.kind == .link ? .topLeading : .center).padding(c.kind == .image ? 0 : 10).clipped()
-            Text(footer(c)).font(.system(size: 9.5)).foregroundStyle(Ink.soft).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 22)
-        }.frame(width: 164).background(Ink.raised).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(copied == c.id ? Ink.moss : hover == c.id ? t : Ink.line, lineWidth: hover == c.id || copied == c.id ? 1.5 : 1))
+            HStack(spacing: 5) { if live { Circle().fill(Ink.moss).frame(width: 6, height: 6) }; Text(live ? "On your clipboard" : footer(c)).font(.system(size: 9.5, weight: live ? .semibold : .regular)).foregroundStyle(live ? Ink.text : Ink.soft).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 22)
+        }.frame(width: 164).blur(radius: said ? 5 : 0).overlay { if said { CopiedVeil(failed: board.failed, detail: name).transition(.opacity) } }.clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous)).glass(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(said && board.failed ? Ink.coral : said || live ? Ink.moss : hover == c.id ? t : Ink.line, lineWidth: said ? 2 : hover == c.id || live ? 1.5 : 1)).scaleEffect(said ? 0.97 : 1)
             .contentShape(Rectangle()).onTapGesture { copy(c) }.onHover { hover = $0 ? c.id : (hover == c.id ? nil : hover) }.help("Click to copy").accessibilityAddTraits(.isButton).accessibilityAction { copy(c) }
     }
     @ViewBuilder private func content(_ c: Clip) -> some View {
@@ -66,8 +70,31 @@ struct DockClipboard: View {
         }
     }
     private func footer(_ c: Clip) -> String { switch c.kind { case .text: "\(c.text.count) characters"; case .color: ClipClassifier.color(from: c.text)?.hex ?? c.text; case .link: URL(string: c.text)?.host ?? "Link"; case .image: c.text; case .file: c.source ?? "Finder" } }
-    private func copy(_ c: Clip) { board.copy(c); copied = c.id; DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copied == c.id { copied = nil } } }
+    private func copy(_ c: Clip) { if board.copied != c.id { board.pick(c); NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: board.failed ? "Not copied" : "Copied", .priority: NSAccessibilityPriorityLevel.high.rawValue]) } }
     private static func icon(_ name: String) -> NSImage? { NSWorkspace.shared.runningApplications.first { $0.localizedName == name }?.icon }
+}
+
+/// Covers a tile for a moment after a click: a tick that draws itself, and what to do next.
+private struct CopiedVeil: View {
+    let failed: Bool, detail: String
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    private struct Tick: Shape { func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.minX, y: r.midY + r.height * 0.05)); p.addLine(to: CGPoint(x: r.minX + r.width * 0.36, y: r.maxY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }
+    var body: some View {
+        let tint = failed ? Ink.coral : Ink.moss
+        ZStack {
+            Ink.raised.opacity(0.62); LinearGradient(colors: [tint.opacity(0.38), tint.opacity(0.12)], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 7) {
+                ZStack {
+                    Circle().fill(tint).shadow(color: tint.opacity(0.5), radius: 9)
+                    if failed { Image(systemName: "xmark").font(.system(size: 18, weight: .bold)).foregroundStyle(Ink.card) }
+                    else { Tick().trim(from: 0, to: drawn || still ? 1 : 0).stroke(Ink.card, style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round)).frame(width: 18, height: 14) }
+                }.frame(width: 42, height: 42).scaleEffect(drawn || still ? 1 : 0.5)
+                Text(failed ? "Not copied" : "Copied").font(.system(size: 14, weight: .bold)).foregroundStyle(Ink.text)
+                Text(failed ? "The picture is gone" : "\(detail) ready, press ⌘V").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Ink.text.opacity(0.8)).lineLimit(1)
+            }
+        }.onAppear { withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { drawn = true } }.accessibilityHidden(true)
+    }
 }
 
 // MARK: - Files
@@ -91,7 +118,7 @@ struct DockFiles: View {
                 machine.frame(width: 262)
                 VStack(spacing: 8) {
                     options
-                    if shelf.items.isEmpty { Empty(symbol: "square.and.arrow.down", title: "Drop files on the notch", detail: "They wait here until you drag them out, share or convert them. Originals stay where they are.") } else { ScrollView { LazyVStack(spacing: 5) { ForEach(shelf.items) { row($0) } } } }
+                    if shelf.items.isEmpty { Empty(symbol: "square.and.arrow.down", title: "Drop files on the notch", detail: "They wait here until you drag them out, share or convert them. Originals stay where they are.") } else { Scroller { LazyVStack(spacing: 5) { ForEach(shelf.items) { row($0) } } } }
                     if let m = shelf.message { Text(m).font(.system(size: 10.5)).foregroundStyle(Ink.soft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
                     footer
                 }
@@ -166,7 +193,7 @@ struct DockNotes: View {
         let list = notes.items.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }.sorted { $0.edited > $1.edited }, current = notes.items.first { $0.id == panel.openNote } ?? list.first
         Screen(tool: .notes) { Button { query = ""; panel.openNote = notes.add() } label: { Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(pencil).frame(width: 24, height: 24).background(paper, in: Circle()) }.buttonStyle(.plain).help("New note").accessibilityLabel("New note") } content: {
             HStack(spacing: 11) {
-                VStack(spacing: 8) { SearchBox(prompt: "Search notes", text: $query); ScrollView { LazyVStack(spacing: 5) { ForEach(list) { row($0, $0.id == current?.id) } } } }.frame(width: 206)
+                VStack(spacing: 8) { SearchBox(prompt: "Search notes", text: $query); Scroller { LazyVStack(spacing: 5) { ForEach(list) { row($0, $0.id == current?.id) } } } }.frame(width: 206)
                 if let n = current { VStack(spacing: 9) { editor(n); figures(n).frame(height: 54) } } else { Empty(symbol: "note.text", title: query.isEmpty ? "No notes yet" : "No matches", detail: "Notes save as you type and stay on this Mac.", button: query.isEmpty ? ("New note", { panel.openNote = notes.add() }) : nil) }
             }
         }
@@ -175,7 +202,7 @@ struct DockNotes: View {
         let rest = n.text.split(separator: "\n").dropFirst().joined(separator: " ")
         return Button { panel.openNote = n.id } label: {
             VStack(alignment: .leading, spacing: 2) { Text(n.title).font(.system(size: 12, weight: .semibold)).lineLimit(1); HStack(spacing: 6) { Text(Calendar.current.isDateInToday(n.edited) ? n.edited.formatted(date: .omitted, time: .shortened) : n.edited.formatted(.dateTime.day().month(.abbreviated))).fixedSize(); Text(rest).opacity(0.75).lineLimit(1) }.font(.system(size: 10)) }
-                .foregroundStyle(on ? pencil : Ink.text).padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 42).background(on ? paper : Ink.raised, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                .foregroundStyle(on ? pencil : Ink.text).padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 42).background { if on { RoundedRectangle(cornerRadius: 10).fill(paper) } else { Color.clear.glass(RoundedRectangle(cornerRadius: 10)) } }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func editor(_ n: Note) -> some View {
@@ -208,14 +235,14 @@ struct DockEmoji: View {
     var body: some View {
         let recent = settings.p.recentEmoji.map { Emoji(text: $0, name: "recently used", group: .signs, tones: false) }
         let list = !query.isEmpty ? EmojiCatalog.search(query) : group.map(Self.members) ?? recent
-        Screen(tool: .emoji) { Text(query.isEmpty ? group?.rawValue ?? "Recent" : "\(list.count) found").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).background(Ink.raised, in: Capsule()) } content: {
+        Screen(tool: .emoji) { Text(query.isEmpty ? group?.rawValue ?? "Recent" : "\(list.count) found").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.text).padding(.horizontal, 10).frame(height: 22).glass(Capsule()) } content: {
             HStack(spacing: 11) {
                 Preview(hover: hover, fallback: picked ?? list.first, copied: copied, take: take).frame(width: 178)
                 VStack(spacing: 8) {
                     SearchBox(prompt: "Search emoji, like “fire”, “party” or “happy”", text: $query, height: 28)
-                    HStack(spacing: 0) { tab(nil, "clock.arrow.circlepath", "Recent"); ForEach(EmojiCatalog.Group.allCases, id: \.self) { tab($0, symbols[$0]!, $0.rawValue) } }.padding(2).background(Ink.raised, in: Capsule())
+                    HStack(spacing: 0) { tab(nil, "clock.arrow.circlepath", "Recent"); ForEach(EmojiCatalog.Group.allCases, id: \.self) { tab($0, symbols[$0]!, $0.rawValue) } }.padding(2).glass(Capsule())
                     if list.isEmpty { Empty(symbol: "face.dashed", title: query.isEmpty ? "Nothing here yet" : "No emoji for “\(query)”", detail: query.isEmpty ? "Emoji you copy show up here." : "Try a simpler word.") } else {
-                        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 11), spacing: 3) { ForEach(list) { e in
+                        Scroller { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 11), spacing: 3) { ForEach(list) { e in
                             Cell(emoji: e, tone: settings.p.skinTone, hover: hover) { picked = e; take(e) }
                         } } }
                     }
@@ -331,8 +358,8 @@ struct DockMessage: View {
             VStack(spacing: 11) {
                 LEDStrip(text: blank ? " " : text, style: style, rows: 18, speed: speed).padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 12).frame(height: 112).background(.black, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.lamp(0x2A2A2E))).overlay(alignment: .topLeading) { Text("PREVIEW").font(.system(size: 8, weight: .semibold)).tracking(0.8).foregroundStyle(Ink.lamp(0x9A9AA0)).padding(8) }.accessibilityLabel("Preview: \(text)")
-                HStack(spacing: 8) { Image(systemName: "text.bubble").font(.system(size: 12)).foregroundStyle(blue); TextField("", text: $text, prompt: Text("Your message").foregroundStyle(Ink.soft)).textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Ink.text).onSubmit(run).accessibilityLabel("Your message") }.padding(.horizontal, 12).frame(height: 32).background(Ink.raised, in: RoundedRectangle(cornerRadius: 11)).overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(blue.opacity(0.7)))
-                HStack(spacing: 7) { ForEach(Ticker.Style.allCases, id: \.self) { s in Button { style = s } label: { Label(s.rawValue, systemImage: symbols[s]!).font(.system(size: 11, weight: .semibold)).foregroundStyle(style == s ? .white : Ink.text).lineLimit(1).frame(maxWidth: .infinity).frame(height: 28).background(style == s ? blue : Ink.raised, in: Capsule()).contentShape(Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(style == s ? .isSelected : []) } }
+                HStack(spacing: 8) { Image(systemName: "text.bubble").font(.system(size: 12)).foregroundStyle(blue); TextField("", text: $text, prompt: Text("Your message").foregroundStyle(Ink.soft)).textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Ink.text).onSubmit(run).accessibilityLabel("Your message") }.padding(.horizontal, 12).frame(height: 32).glass(RoundedRectangle(cornerRadius: 11)).overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(blue.opacity(0.7)))
+                HStack(spacing: 7) { ForEach(Ticker.Style.allCases, id: \.self) { s in Button { style = s } label: { Label(s.rawValue, systemImage: symbols[s]!).font(.system(size: 11, weight: .semibold)).foregroundStyle(style == s ? .white : Ink.text).lineLimit(1).frame(maxWidth: .infinity).frame(height: 28).background { if style == s { Capsule().fill(blue) } else { Color.clear.glass(Capsule()) } }.contentShape(Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(style == s ? .isSelected : []) } }
                 HStack(spacing: 8) {
                     Segments(options: [0.5, 1, 1.8], title: { $0 < 1 ? "Slow" : $0 == 1 ? "Normal" : "Fast" }, pick: $speed, symbol: { $0 < 1 ? "tortoise.fill" : $0 == 1 ? "figure.walk" : "hare.fill" }, tint: Ink.lamp(0x6A66E8))
                     Menu(name(seconds)) { ForEach([10, 30, 60, 300, 1800, 0], id: \.self) { s in Button(name(s)) { seconds = s } } }.fixedSize().accessibilityLabel("How long")
@@ -340,8 +367,8 @@ struct DockMessage: View {
                     if panel.ticker != nil { Button { panel.ticker = nil } label: { Label("Stop", systemImage: "stop.fill") }.buttonStyle(Cap(fill: Ink.lamp(0xD93A36), height: 28)) }
                     Button(action: run) { Label("Show on notch", systemImage: "paperplane.fill") }.buttonStyle(Cap(fill: blue, height: 28)).disabled(blank)
                 }
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { ForEach(ready, id: \.self) { r in Button(r) { text = r }.buttonStyle(Cap(fill: Ink.raised, text: Ink.text, height: 24)) } } }
-                Text("It runs just below the camera once the panel closes.").font(.system(size: 10.5)).foregroundStyle(Ink.soft).frame(maxWidth: .infinity, alignment: .leading)
+                Scroller(.horizontal, showsIndicators: false) { HStack(spacing: 6) { ForEach(ready, id: \.self) { r in Button(r) { text = r }.buttonStyle(Cap(fill: .clear, text: Ink.text, height: 24)).glass(Capsule()) } } }
+                Text("It runs just below the camera once the panel closes.").font(.system(size: 10.5)).foregroundStyle(Ink.soft).padding(.leading, Ink.theme == .dock ? 0 : 7).plate().frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -479,7 +506,7 @@ struct DockScreenTime: View {
         let rows: [(String, String, Double, Color)] = types ? time.log.byCategory(dates).map { ($0.category, $0.category, $0.seconds, tint($0.category, kinds)) } : time.log.byApp(dates).map { ($0.bundle, $0.app.name, $0.seconds, tint($0.app.category, kinds)) }
         return VStack(alignment: .leading, spacing: 8) {
             HStack { Text("MOST USED").eyebrow(); Spacer(); Segments(options: [false, true], title: { $0 ? "Types" : "Apps" }, pick: $types) }
-            ScrollView { LazyVStack(spacing: 9) { ForEach(rows.prefix(20), id: \.0) { r in
+            Scroller { LazyVStack(spacing: 9) { ForEach(rows.prefix(20), id: \.0) { r in
                 HStack(spacing: 9) {
                     if types { RoundedRectangle(cornerRadius: 5).fill(r.3).frame(width: 20, height: 20) } else if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: r.0) { Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().frame(width: 22, height: 22) } else { Image(systemName: "app.fill").font(.system(size: 18)).foregroundStyle(Ink.soft).frame(width: 22) }
                     VStack(spacing: 4) { HStack { Text(r.1).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.text).lineLimit(1); Spacer(); Text(Format.duration(r.2)).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(Ink.text) }; Bar(value: r.2 / max(1, rows[0].2), tint: r.3, height: 2.5) }

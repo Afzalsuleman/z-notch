@@ -8,6 +8,7 @@ import SwiftUI
 
     func applicationDidFinishLaunching(_ n: Notification) {
         model = Model(); _ = model.clipboard; _ = model.screenTime
+        model.weather.mayAsk = true
         model.meetings.start(); model.agents.start(); model.plans.refresh(); model.music.start()
         notch = NotchController(model); model.hud.start()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

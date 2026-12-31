@@ -68,16 +68,18 @@ import SwiftUI
     }
 }
 
-/// One of the two moving pictures. The one behind the cards also keeps time for both.
+/// One of the moving pictures. The one behind the cards also keeps time for the others: the effects in front, and the small copy that is blurred for the glass.
 final class SceneView: NSView {
-    private let play: Playground, isFront: Bool, metal = CAMetalLayer()
+    enum Kind { case back, front, frost }
+    private let play: Playground, kind: Kind, isFront: Bool, metal = CAMetalLayer()
     private var link: CADisplayLink?, busy = 0, slow = 0, rate: Float = 0, samples: Float = 4, detail: CGFloat = 2
 
-    init(_ play: Playground, front: Bool) {
-        self.play = play; isFront = front; super.init(frame: .zero)
+    init(_ play: Playground, kind: Kind) {
+        let front = kind == .front
+        self.play = play; self.kind = kind; isFront = front; if kind == .frost { detail = 0.5; samples = 1 }; super.init(frame: .zero)
         wantsLayer = true; metal.device = Painter.shared.device; metal.pixelFormat = .bgra8Unorm; metal.framebufferOnly = true; metal.isOpaque = !front; metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metal.allowsNextDrawableTimeout = true; metal.isHidden = true; layer?.addSublayer(metal)
-        if front { play.front = self } else { play.back = self }
+        switch kind { case .front: play.front = self; case .back: play.back = self; case .frost: play.frost = self }
     }
     required init?(coder: NSCoder) { nil }
     override func hitTest(_ p: NSPoint) -> NSView? { nil }
@@ -91,8 +93,8 @@ final class SceneView: NSView {
     }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow(); link?.invalidate(); link = nil
-        guard window != nil, !isFront else { return }
-        let t = Ink.theme; Painter.shared.prepare(t) { [weak self] in self?.draw() }
+        guard window != nil, kind == .back else { if window != nil, kind == .frost { draw() }; return }
+        let t = Ink.theme; Painter.shared.prepare(t) { [weak self] in self?.draw(); self?.play.frost?.draw() }
         let l = displayLink(target: self, selector: #selector(tick)); l.add(to: .main, forMode: .common); link = l; play.wake(); follow()
     }
     /// Runs while something moves: quick under the pointer, calmer when nobody touches it, not at all once it sleeps.
@@ -100,7 +102,7 @@ final class SceneView: NSView {
         guard let link else { return }; if link.isPaused == play.awake { link.isPaused = !play.awake; if play.awake { play.last = nil } }
         let want: Float = play.lively ? 60 : 30; if want != rate { rate = want; link.preferredFrameRateRange = .init(minimum: want / 2, maximum: want, preferred: want) }
     }
-    @objc func tick() { play.step(to: Date(), in: bounds.size); draw(); play.front?.draw(); follow() }
+    @objc func tick() { play.step(to: Date(), in: bounds.size); draw(); play.frost?.draw(); play.front?.draw(); follow() }
 
     func draw() {
         let painter = Painter.shared; guard bounds.width > 1, busy < 2, let pipes = painter.pipes[Ink.theme], window != nil else { return }
@@ -114,15 +116,15 @@ final class SceneView: NSView {
     }
     /// Older graphics chips get a simpler picture instead of a stuttering one.
     private func finished(_ ms: Double) {
-        busy -= 1; slow = ms > 14 ? slow + 1 : max(0, slow - 1); guard slow > 12 else { return }; slow = 0
+        busy -= 1; guard kind != .frost else { return }; slow = ms > 14 ? slow + 1 : max(0, slow - 1); guard slow > 12 else { return }; slow = 0
         if samples > 1 { samples = 1 } else if detail > 1 { detail = max(1, detail - 0.5); needsLayout = true }
     }
 }
 struct ScenePicture: NSViewRepresentable {
     @ObservedObject var play: Playground
-    let front: Bool
-    func makeNSView(context: Context) -> SceneView { SceneView(play, front: front) }
-    func updateNSView(_ v: SceneView, context: Context) { v.follow(); if !front, !play.awake { v.draw() } }
+    let kind: SceneView.Kind
+    func makeNSView(context: Context) -> SceneView { SceneView(play, kind: kind) }
+    func updateNSView(_ v: SceneView, context: Context) { v.follow(); if kind != .front, !play.awake { v.draw() } }
 }
 
 /// Puts a scene behind the panel and its effects in front, and passes the pointer to it. Buttons and fields still get their clicks first.
@@ -131,11 +133,13 @@ struct Living: ViewModifier {
     let size: CGSize
     func body(content: Content) -> some View {
         if Ink.theme == .dock { content } else if Ink.theme.isFilm {
-            content.background(alignment: .top) { FilmPicture().frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
+            content.backgroundPreferenceValue(Panes.self, alignment: .top) { p in if !p.isEmpty { Frost(panes: p, play: play, size: size) } }
+                .background(alignment: .top) { FilmPicture().frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
         } else {
             content
-                .background(alignment: .top) { ScenePicture(play: play, front: false).frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
-                .overlay(alignment: .top) { ScenePicture(play: play, front: true).frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
+                .backgroundPreferenceValue(Panes.self, alignment: .top) { p in if !p.isEmpty { Frost(panes: p, play: play, size: size) } }
+                .background(alignment: .top) { ScenePicture(play: play, kind: .back).frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
+                .overlay(alignment: .top) { ScenePicture(play: play, kind: .front).frame(width: size.width, height: size.height).accessibilityHidden(true).allowsHitTesting(false) }
                 .contentShape(Rectangle())
                 .onContinuousHover(coordinateSpace: .local) { if case .active(let p) = $0 { play.move(p, in: size) } else { play.leave() } }
                 .onTapGesture(coordinateSpace: .local) { play.click($0, in: size) }
