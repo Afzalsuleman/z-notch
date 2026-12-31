@@ -1,5 +1,7 @@
 # Z Notch
 
+**[See it in action: z-notch.vercel.app](https://z-notch.vercel.app)** has a short video of every app and theme.
+
 A free, native Mac app that turns the notch into a small set of everyday tools. On Macs without a notch it draws a small tab at the top centre of the screen.
 
 Z Notch is an independent project with its own name, design, icon and code. It has no accounts, no tracking and no third-party dependencies.
