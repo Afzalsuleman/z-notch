@@ -1,24 +1,44 @@
 # Z Notch
 
-<a href="https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.dmg"><img src="docs/download.svg" width="320" alt="Download Z Notch for Mac"></a>
-
-Free. macOS 14 or later, Apple Silicon and Intel. [How to open it the first time](#download)
-
 A free, native Mac app that turns the notch into a small set of everyday tools. On Macs without a notch it draws a small tab at the top centre of the screen.
 
 Z Notch is an independent project with its own name, design, icon and code. It has no accounts, no tracking and no third-party dependencies.
 
-## Download
-**[Download Z Notch for Mac](https://github.com/Afzalsuleman/z-notch/releases/latest/download/Z-Notch.dmg)** (macOS 14 or later, Apple Silicon and Intel)
+## Install
+You build Z Notch on your own Mac. It is free and takes a few minutes. You need macOS 14 or later, on Apple Silicon or Intel.
 
-1. Open the downloaded file and drag **Z Notch** onto Applications.
-2. Open **Z Notch** from Applications. macOS says it cannot check the app, because it is not notarized by Apple. Click Done.
-3. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. This is needed once.
+**1. Open Terminal.** Press Cmd+Space, type `Terminal` and press Return.
 
-## Build it yourself
-    scripts/build.sh                       # creates dist/Z Notch.app
-    cp -R "dist/Z Notch.app" /Applications/  # then open it
-Needs only Apple's Command Line Tools (`xcode-select --install`).
+**2. Install Apple's Command Line Tools**, if you do not have them yet:
+
+    xcode-select --install
+
+Click **Install** in the window that appears and wait until it is finished. If it says the tools are already installed, go on.
+
+**3. Clone this repo:**
+
+    git clone https://github.com/Afzalsuleman/z-notch.git
+    cd z-notch
+
+**4. Build and install:**
+
+    scripts/install.sh
+
+This builds the app, puts **Z Notch** into Applications and opens it. Look at the top centre of your screen: Z Notch lives in the notch and has a small icon in the menu bar, but none in the Dock.
+
+### Update
+In the `z-notch` folder:
+
+    git pull
+    scripts/install.sh
+
+### Uninstall
+Quit Z Notch from its menu bar icon and move it from Applications to the Bin. Your notes and settings are in `~/Library/Application Support/Perch`; delete that folder too if you do not want to keep them.
+
+### If something goes wrong
+- **"Command Line Tools are missing"**: do step 2 again and wait until it says the software was installed.
+- **The build stops with errors**: update the tools in System Settings > General > Software Update, then run `scripts/install.sh` again.
+- **You had a downloaded copy that did not open**: `scripts/install.sh` replaces it. If macOS still says it is not responding, restart the Mac and open Z Notch again.
 
 ## Use
 Point at the notch to open, move away to close. Ctrl+Option+P opens it from anywhere, Esc closes it, the pin keeps it open.
@@ -36,7 +56,7 @@ Themes, under Settings > Theme. **Dock** is plain black or white. The others hav
 
 The scenes are drawn by the graphics chip (`Shaders.swift`) and stop 25 seconds after you last touched the panel. Fan themes for private use, with no connection to the owners of those names.
 
-The Harry Potter, Doomsday and Iron Man themes need pictures, a clip and music that belong to other people, so those files are **not on GitHub**. Without them Z Notch offers Dock and My video, and everything else works. With files of your own in `Assets`, `scripts/build.sh` copies them into the app and the themes appear:
+The Harry Potter, Doomsday and Iron Man themes use pictures, a clip and music that belong to other people. They are not covered by this project and are meant for private use only. `scripts/build.sh` copies them from `Assets` into the app. A theme whose files are missing is not offered; Dock and My video always work:
 
 | Folder | What |
 | --- | --- |
@@ -45,7 +65,7 @@ The Harry Potter, Doomsday and Iron Man themes need pictures, a clip and music t
 | `Assets/iron` | `clip.mp4` |
 | `Assets/sources` | the untouched pictures; not copied into the app |
 
-To make the layers again: `scripts/rings.py Assets/sources/potter.jpg Assets/potter` and `scripts/scene.py Assets/sources/doom.jpg Assets/doom` (both need numpy, scipy and opencv). The outline of the figure in both scripts is drawn for one picture and has to be adapted to another. `scripts/publish.sh` makes the public version of this repo, without `Assets`.
+To make the layers again: `scripts/rings.py Assets/sources/potter.jpg Assets/potter` and `scripts/scene.py Assets/sources/doom.jpg Assets/doom` (both need numpy, scipy and opencv). The outline of the figure in both scripts is drawn for one picture and has to be adapted to another.
 
 | Tool | Notes |
 | --- | --- |
@@ -75,6 +95,7 @@ Data stays in `~/Library/Application Support/Perch` as files only you can read (
 ## Develop
 `Sources/ZNotchCore` is logic without UI (unit tested); `Sources/ZNotch` is the app.
 
+    scripts/build.sh                # creates dist/Z Notch.app for both kinds of Mac
     scripts/test.sh                 # unit tests
     scripts/selftest.sh             # drives the real window and services
     scripts/snapshots.sh <folder>   # renders every screen with sample data
