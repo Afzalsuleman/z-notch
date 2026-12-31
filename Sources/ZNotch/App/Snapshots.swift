@@ -5,7 +5,7 @@ import SwiftUI
 /// Developer aid: renders every screen to PNG with made-up data, and draws the app icon.
 /// Refuses to run against real data; scripts/snapshots.sh sets a temporary PERCH_DATA_DIR.
 @MainActor enum Snapshots {
-    private static func sampleFilm() {
+    static func sampleFilm() {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("perch-\(UUID().uuidString).mov"); var done = false
         Task { if await Sample.clip(at: u) { _ = await Film.mine.use(u) }; done = true }; let t = Date(); while !done, Date().timeIntervalSince(t) < 15 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     }
@@ -65,7 +65,7 @@ import SwiftUI
         m.panel.flag = .init(meeting: sample, lead: 0); shoot(m, RootView.closedSize(m), true, dir.appendingPathComponent("closed-flag-alone.png"))
     }
 
-    private static func agenda(_ title: String, _ hour: Double, _ hours: Double, _ color: Color) -> Agenda {
+    static func agenda(_ title: String, _ hour: Double, _ hours: Double, _ color: Color) -> Agenda {
         let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(hour * 3600)
         return Agenda(id: title, title: title, start: start, end: start.addingTimeInterval(hours * 3600), allDay: hours == 24, color: color, reminder: nil)
     }
@@ -110,13 +110,13 @@ import SwiftUI
         for y in stride(from: Int(50 * k), to: Int(150 * k), by: 5) { for x in stride(from: Int(40 * k), to: r.pixelsWide - Int(40 * k), by: 7) { if let c = r.colorAt(x: x, y: y) { seen.insert(Int(c.redComponent * 15) << 8 | Int(c.greenComponent * 15) << 4 | Int(c.blueComponent * 15)) } } }
         return seen.count
     }
-    private static func capture(_ w: NSWindow) -> CGImage? {
+    static func capture(_ w: NSWindow) -> CGImage? {
         typealias Call = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
         return unsafeBitCast(f, to: Call.self)(.null, 1 << 3, UInt32(w.windowNumber), 1 << 0)?.takeRetainedValue() // this window only, no shadow
     }
 
-    private static func seed(_ m: Model) {
+    static func seed(_ m: Model) {
         m.settings.p.welcomed = true; m.settings.p.place = Place(name: "Sampleton", latitude: 0, longitude: 0); m.settings.p.recentEmoji = ["🚀", "🌿", "👋🏽"]
         ["Reply to the design review", "Book dentist", "Refactor order service", "Water the plants"].forEach(m.todos.add); m.todos.toggle(m.todos.items[1].id); m.focusFirst()
         m.timers.add(NotchTimer(name: "Drink water", kind: .reminder, length: 2700)); m.timers.add(NotchTimer(name: "Run", kind: .stopwatch))
@@ -140,17 +140,9 @@ import SwiftUI
         for (k, r) in m.usage.reports { m.usage.shown[k] = DockUsage.digest(r.events, .week) }
     }
 
-    /// An original mark: a round bird on a branch.
+    /// The app icon: Zee on marigold, with the margin macOS icons have.
     static func icon(to url: URL) {
-        let art = ZStack {
-            RoundedRectangle(cornerRadius: 185, style: .continuous).fill(LinearGradient(colors: [Color(red: 0.12, green: 0.20, blue: 0.18), Color(red: 0.05, green: 0.08, blue: 0.08)], startPoint: .top, endPoint: .bottom)).frame(width: 824, height: 824)
-            Capsule().fill(Color(red: 0.45, green: 0.35, blue: 0.24)).frame(width: 600, height: 30).rotationEffect(.degrees(-3)).offset(y: 205)
-            Path { p in p.move(to: .init(x: 0, y: 0)); p.addLine(to: .init(x: 210, y: 60)); p.addLine(to: .init(x: 150, y: 150)); p.closeSubpath() }.fill(Color(red: 0.78, green: 0.49, blue: 0.13)).frame(width: 210, height: 150).offset(x: -215, y: 95)
-            Circle().fill(Color(red: 0.95, green: 0.68, blue: 0.24)).frame(width: 350, height: 350).offset(x: 10, y: 20)
-            Ellipse().fill(Color(red: 0.98, green: 0.88, blue: 0.67)).frame(width: 190, height: 160).offset(x: 45, y: 95)
-            Path { p in p.move(to: .init(x: 0, y: 0)); p.addLine(to: .init(x: 85, y: 32)); p.addLine(to: .init(x: 0, y: 64)); p.closeSubpath() }.fill(Color(red: 0.93, green: 0.45, blue: 0.33)).frame(width: 85, height: 64).offset(x: 215, y: -25)
-            Circle().fill(.black).frame(width: 38, height: 38).offset(x: 100, y: -45); Circle().fill(.white).frame(width: 12, height: 12).offset(x: 107, y: -53)
-        }.frame(width: 1024, height: 1024)
+        let art = ZeeMark().frame(width: 824, height: 824).frame(width: 1024, height: 1024)
         let r = ImageRenderer(content: art)
         if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: url) }
     }

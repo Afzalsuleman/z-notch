@@ -41,7 +41,7 @@ import SwiftUI
 
     /// Reads the song, its position and its cover. The first time, macOS asks whether Z Notch may control the player.
     func refresh() {
-        guard live else { return }
+        guard live, !Demo.on else { return }
         guard let app = track.map(\.app).flatMap({ running($0) ? $0 : nil }) ?? Self.players.map(\.0).first(where: running) else { clear(); return }
         if asking { again = true; return }
         asking = true; let asked = Date()

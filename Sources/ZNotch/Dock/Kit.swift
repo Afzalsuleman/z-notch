@@ -230,18 +230,44 @@ struct BatteryGlyph: View {
         }.accessibilityElement().accessibilityLabel("Battery \(battery.percent) percent\(battery.charging ? ", charging" : "")")
     }
 }
-/// Z Notch's own mark, the bird from the app icon.
-struct BirdMark: View {
+/// Z Notch's own mark: Zee, the notch itself, looking around.
+struct ZeeMark: View {
+    /// The creature hangs from the top edge of a 100 by 100 square.
+    static func body(_ u: CGFloat) -> Path {
+        var p = Path(); func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * u, y: y * u) }
+        p.move(to: at(5, 0)); p.addLine(to: at(95, 0)); p.addCurve(to: at(86, 10), control1: at(89, 0), control2: at(86, 4)); p.addLine(to: at(86, 50))
+        p.addCurve(to: at(59, 78), control1: at(86, 68), control2: at(76, 78)); p.addLine(to: at(41, 78)); p.addCurve(to: at(14, 50), control1: at(24, 78), control2: at(14, 68))
+        p.addLine(to: at(14, 10)); p.addCurve(to: at(5, 0), control1: at(14, 4), control2: at(11, 0)); p.closeSubpath(); return p
+    }
+    static func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ u: CGFloat) -> Path { Path(ellipseIn: CGRect(x: (x - rx) * u, y: (y - ry) * u, width: rx * 2 * u, height: ry * 2 * u)) }
+    static func smile(_ u: CGFloat) -> Path { var p = Path(); p.move(to: CGPoint(x: 43 * u, y: 60 * u)); p.addQuadCurve(to: CGPoint(x: 57 * u, y: 60 * u), control: CGPoint(x: 50 * u, y: 67.5 * u)); return p }
     var body: some View {
         Canvas { g, s in
-            let u = s.width / 100
-            func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color) { g.fill(Path(ellipseIn: CGRect(x: (x - w / 2) * u, y: (y - h / 2) * u, width: w * u, height: h * u)), with: .color(c)) }
-            func tri(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ c: (CGFloat, CGFloat), _ k: Color) { var p = Path(); p.move(to: .init(x: a.0 * u, y: a.1 * u)); p.addLine(to: .init(x: b.0 * u, y: b.1 * u)); p.addLine(to: .init(x: c.0 * u, y: c.1 * u)); p.closeSubpath(); g.fill(p, with: .color(k)) }
-            g.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: 26 * u, style: .continuous), with: .linearGradient(Gradient(colors: [Ink.lamp(0x2C6B58), Ink.lamp(0x123A30)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
-            tri((14, 52), (42, 60), (34, 72), Ink.lamp(0xC77D21)); oval(52, 52, 50, 50, Ink.lamp(0xF6B545)); oval(57, 63, 27, 22, Ink.lamp(0xFBE2AC)); tri((75, 42), (89, 47), (75, 52), Ink.lamp(0xEE735A)); oval(64, 43, 7, 7, .black)
-            g.fill(Path(roundedRect: CGRect(x: 12 * u, y: 77 * u, width: 76 * u, height: 6 * u), cornerRadius: 3 * u), with: .color(Ink.lamp(0x7A5B3E)))
+            let u = s.width / 100, ink = Ink.lamp(0x0B0F0D)
+            g.clip(to: Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: 24 * u, style: .continuous))
+            let all = Path(CGRect(origin: .zero, size: s))
+            g.fill(all, with: .linearGradient(Gradient(colors: [Ink.lamp(0xFFD257), Ink.lamp(0xF5921B)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)))
+            g.fill(all, with: .radialGradient(Gradient(colors: [Ink.lamp(0xFFE28A).opacity(0.95), Ink.lamp(0xFFE28A).opacity(0)]), center: CGPoint(x: 50 * u, y: 102 * u), startRadius: 0, endRadius: 55 * u))
+            g.fill(Self.body(u), with: .color(ink))
+            for x in [36.0, 64.0] {
+                g.fill(Self.oval(x, 38, 11.5, 13.5, u), with: .color(.white)); g.fill(Self.oval(x + 2, 39.5, 6.8, 8.4, u), with: .color(ink)); g.fill(Self.oval(x + 4.4, 36.1, 2.5, 2.5, u), with: .color(.white))
+            }
+            for x in [25.0, 75.0] { g.fill(Self.oval(x, 57, 4.6, 2.8, u), with: .color(Ink.lamp(0xFF8F6B))) }
+            g.stroke(Self.smile(u), with: .color(.white), style: StrokeStyle(lineWidth: 3.6 * u, lineCap: .round))
         }.accessibilityHidden(true)
     }
+    /// One colour, for the menu bar and the meeting flag: the creature with its eyes and smile cut out.
+    static let plain: NSImage = {
+        let i = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            let u: CGFloat = 0.2; c.translateBy(x: -1, y: 1.2)
+            c.addPath(body(u).cgPath); c.fillPath(); c.setBlendMode(.clear)
+            for x in [35.0, 65.0] { c.addPath(oval(x, 37, 11.5, 13.5, u).cgPath) }; c.fillPath()
+            c.addPath(smile(u).cgPath); c.setLineWidth(5.5 * u); c.setLineCap(.round); c.strokePath(); c.setBlendMode(.normal)
+            for x in [37.5, 67.5] { c.addPath(oval(x, 39, 5.5, 6.5, u).cgPath) }; c.fillPath(); return true
+        }
+        i.isTemplate = true; i.accessibilityDescription = "Z Notch"; return i
+    }()
 }
 
 struct DockBar: View {

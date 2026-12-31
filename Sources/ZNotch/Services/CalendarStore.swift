@@ -37,6 +37,7 @@ struct Agenda: Identifiable { var id: String, title: String, start: Date?, end: 
     }
     /// Asks for a fresh copy. With several accounts the calendar needs a moment, so it is read in the background.
     func reload() {
+        guard !Demo.on else { return }
         let c = Calendar.current, now = Date(), start = c.startOfDay(for: now)
         if !c.isDate(day, inSameDayAs: start), day < start.addingTimeInterval(-400 * 86400) { day = start; return }
         guard events || reminders else { items = []; today = []; marks = [:]; accounts = []; return }

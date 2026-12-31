@@ -32,6 +32,7 @@ struct Forecast: Codable, Equatable {
     init(_ s: Settings) { settings = s; super.init() }
 
     func refresh(force: Bool = false) async {
+        guard !Demo.on else { return }
         if settings.p.place?.auto == true, mayAsk, Date().timeIntervalSince(located) > 1800 { locate(quiet: true) }
         guard let place = settings.p.place, !loading else { return }
         if !force, let f = fetched, f.0 == place, Date().timeIntervalSince(f.1) < 1200 { return }

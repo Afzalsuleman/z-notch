@@ -99,7 +99,7 @@ struct FlagView: View {
         let m = alert.meeting
         HStack(spacing: 11) {
             Pennant().fill(LinearGradient(colors: Ink.banner, startPoint: .top, endPoint: .bottom)).frame(width: 30, height: 40)
-                .overlay(Image(systemName: Ink.theme == .dock ? "bird.fill" : Tool.home.symbol(in: Ink.theme)).font(.system(size: 13)).foregroundStyle(.white).offset(y: -4)).accessibilityHidden(true)
+                .overlay { Group { if Ink.theme == .dock { Image(nsImage: ZeeMark.plain) } else { Image(systemName: Tool.home.symbol(in: Ink.theme)).font(.system(size: 13)) } }.foregroundStyle(.white).offset(y: -4) }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.frameText).lineLimit(1)
                 TimelineView(.periodic(from: .now, by: 1)) { c in

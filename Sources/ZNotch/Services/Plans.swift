@@ -12,6 +12,7 @@ import ZNotchCore
 
     /// Shows the last known numbers at once and refreshes them when they are older than three minutes.
     func refresh(force: Bool = false) {
+        guard !Demo.on else { return }
         for s in Service.allCases where !busy.contains(s) {
             if !force, let c = readings[s]?.checked, Date().timeIntervalSince(c) < 180 { continue }
             busy.insert(s)

@@ -16,6 +16,7 @@ import ZNotchCore
         tick?.tolerance = 0.5; check()
     }
     func check() {
+        guard !Demo.on else { return }
         let now = Date()
         // Re-reading every 20 seconds picks up moved and new meetings in time for a flag.
         if now.timeIntervalSince(read) > 20 { 

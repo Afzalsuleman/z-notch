@@ -12,7 +12,7 @@ import SwiftUI
         model.meetings.start(); model.agents.start(); model.plans.refresh(); model.music.start()
         notch = NotchController(model); model.hud.start()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "bird.fill", accessibilityDescription: "Z Notch")
+        item.button?.image = ZeeMark.plain
         // The menu bar and the app's own icon follow the theme.
         model.settings.$p.map(\.theme).removeDuplicates().sink { [weak self] t in Painter.shared.prepare(t) { self?.dress(t) }; if t == .dock { self?.dress(t) } }.store(in: &bag)
         for t in [Theme.iron, .film] { Film.of(t).$version.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in if self?.model.settings.p.theme == t { self?.dress(t) } }.store(in: &bag) }
@@ -29,9 +29,9 @@ import SwiftUI
     }
     private func dress(_ t: Theme) {
         guard t == model.settings.p.theme || t == .dock else { return }
-        item.button?.image = Painter.shared.icon(t, size: 18) ?? NSImage(systemSymbolName: "bird.fill", accessibilityDescription: "Z Notch")
+        item.button?.image = Painter.shared.icon(t, size: 18) ?? ZeeMark.plain
         item.button?.image?.accessibilityDescription = "Z Notch"
-        NSApp.applicationIconImage = Painter.shared.icon(t, size: 512, margin: 0.1) // nil brings the bird back
+        NSApp.applicationIconImage = Painter.shared.icon(t, size: 512, margin: 0.1) // nil brings the app's own icon back
     }
     func applicationWillTerminate(_ n: Notification) { model.screenTime.save() }
     @objc private func openPanel() { notch.expand(focus: true) }
@@ -54,6 +54,7 @@ MainActor.assumeIsolated {
     if let i = args.firstIndex(of: "--snapshots"), args.count > i + 1 { app.setActivationPolicy(.prohibited); Snapshots.run(to: URL(fileURLWithPath: args[i + 1]), dark: !args.contains("--light"), theme: Theme.allCases.first { args.contains("--" + $0.rawValue.lowercased()) } ?? .dock); exit(0) }
     if let i = args.firstIndex(of: "--icon"), args.count > i + 1 { Snapshots.icon(to: URL(fileURLWithPath: args[i + 1])); exit(0) }
     if args.contains("--usage") { SelfTest.usage(); exit(0) }
+    if let i = args.firstIndex(of: "--record"), args.count > i + 2 { app.setActivationPolicy(.accessory); Recorder.run(to: URL(fileURLWithPath: args[i + 1]), wallpaper: URL(fileURLWithPath: args[i + 2]), only: Array(args.dropFirst(i + 3))); exit(0) }
     if args.contains("--perf") { app.setActivationPolicy(.accessory); Perf.run(); exit(0) }
     if args.contains("--player") { SelfTest.player(); exit(0) }
     if args.contains("--agents") { SelfTest.agents(); exit(0) }

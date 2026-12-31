@@ -133,8 +133,9 @@ import SwiftUI
         do { // An old screen that leaves late must not wipe what happens in the new one, and a closed notch puts everything back.
             let p = Playground(); p.enter(); p.enter(); p.click(.zero, in: CGSize(width: 9, height: 9)); p.exit(); check("a screen that leaves late keeps the click", p.shots.count == 1 && p.awake); p.exit(); check("the last one puts everything back", p.shots.isEmpty && !p.awake)
             if let t = Theme.offered.first(where: { $0 != .dock && !$0.isFilm }) {
-                let before = m.settings.p.theme; m.settings.p.theme = t; n.close(); wait(1); let none = m.play.stages; n.expand(); wait(0.8); let open = m.play.stages; m.play.click(CGPoint(x: 300, y: 370), in: NotchController.open(m)); n.close(); wait(1)
-                check("closing the notch stops the scene (\(none) \(open) \(m.play.stages), awake \(m.play.awake), \(m.play.shots.count) clicks, open \(m.panel.expanded))", none == 0 && open > 0 && m.play.stages == 0 && !m.play.awake && m.play.shots.isEmpty); m.settings.p.theme = before; n.expand(); wait(0.6)
+                let before = m.settings.p.theme; m.settings.p.theme = t; n.close(); let from = Date(); wait(0.5); while m.play.stages > 0, Date().timeIntervalSince(from) < 5 { wait(0.1) }; let none = m.play.stages, took = String(format: "%.1fs", Date().timeIntervalSince(from)) // the old theme fades out first
+                n.expand(); wait(0.8); let open = m.play.stages; m.play.click(CGPoint(x: 300, y: 370), in: NotchController.open(m)); n.close(); wait(1)
+                check("closing the notch stops the scene (ready after \(took), \(none) \(open) \(m.play.stages), awake \(m.play.awake), \(m.play.shots.count) clicks, open \(m.panel.expanded))", none == 0 && open > 0 && m.play.stages == 0 && !m.play.awake && m.play.shots.isEmpty); m.settings.p.theme = before; n.expand(); wait(0.6)
             }
         }
         do { // Real drags in Settings: the row follows, Home stays first.

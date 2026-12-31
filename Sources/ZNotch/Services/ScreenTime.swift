@@ -18,7 +18,7 @@ import ZNotchCore
         let now = Date(), step = now.timeIntervalSince(last)
         last = now
         // A long gap means the Mac slept; two minutes without input means nobody is there.
-        guard settings.isOn(.screen), step < 20, let any = CGEventType(rawValue: ~0),
+        guard !Demo.on, settings.isOn(.screen), step < 20, let any = CGEventType(rawValue: ~0),
               CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any) < 120,
               let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, id != "com.apple.loginwindow" else { return }
         let uti = log.apps[id]?.category ?? ScreenLog.category(fromUTI: app.bundleURL.flatMap { Bundle(url: $0) }?.infoDictionary?["LSApplicationCategoryType"] as? String)

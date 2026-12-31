@@ -72,7 +72,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Theme").h1()
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                        ForEach(Theme.offered, id: \.self) { t in
+                        ForEach(Demo.on ? [.dock, .film] : Theme.offered, id: \.self) { t in
                             let on = settings.p.theme == t
                             Button { if t == .film, film.clip == nil { model.chooseFilm() } else { settings.p.theme = t } } label: {
                                 VStack(spacing: 4) { ThemeMark(theme: t).frame(width: 40, height: 40); Text(t.title).font(.system(size: 9.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? Ink.text : Ink.soft) }

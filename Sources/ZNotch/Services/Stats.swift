@@ -36,6 +36,7 @@ struct BusyApp: Identifiable, Equatable { var name: String, cpu: Double; var id:
     }
 
     func sample() {
+        if Demo.on { invent(); return }
         if let c = readCPU() {
             cpu = c
             if watching { history = (history + [c]).suffix(40) }
@@ -127,7 +128,18 @@ struct BusyApp: Identifiable, Equatable { var name: String, cpu: Double; var id:
         var t = timeval(), size = MemoryLayout<timeval>.stride
         return sysctlbyname("kern.boottime", &t, &size, nil, 0) == 0 ? Date().timeIntervalSince1970 - Double(t.tv_sec) : ProcessInfo.processInfo.systemUptime
     }
+    /// Made-up readings for recordings, so nothing about this Mac shows.
+    private func invent() {
+        let t = Double(history.count)
+        func wave(_ x: Double) -> Double { 0.34 + 0.14 * sin(x / 3) + 0.08 * sin(x * 1.7) }
+        if history.isEmpty { history = (0..<36).map { wave(Double($0)) }; memoryHistory = (0..<36).map { 0.55 + 0.05 * sin(Double($0) / 5) }
+            hours = Dictionary(uniqueKeysWithValues: Days.trailing(7, ending: Date()).enumerated().flatMap { d, day in (8..<23).map { (Days.key(day) + String(format: "-%02d", $0), [[0.2, 0.5, 0.35, 0.8, 0.6][($0 + d) % 5], 1.0]) } }) }
+        cpu = wave(t + Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)); history = (history + [cpu]).suffix(40); memoryUsed = memoryTotal * 0.57; memoryHistory = (memoryHistory + [0.57]).suffix(40)
+        memoryParts = [memoryTotal * 0.34, memoryTotal * 0.13, memoryTotal * 0.10]; down = 1_840_000 + 900_000 * cpu; up = 212_000; diskTotal = 994e9; diskFree = 412e9
+        battery = Battery(percent: 82, charging: false, health: 0.97, cycles: 64, minutes: 512); busy = [.init(name: "Xcode", cpu: 92 + 30 * cpu), .init(name: "Terminal", cpu: 41), .init(name: "Safari", cpu: 27), .init(name: "Music", cpu: 6)]
+    }
     func readBattery() {
+        if Demo.on { if battery == nil { invent() }; return }
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef],
               let d = list.compactMap({ IOPSGetPowerSourceDescription(blob, $0)?.takeUnretainedValue() as? [String: Any] })
                 .first(where: { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }) else { battery = nil; return }

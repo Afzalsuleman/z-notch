@@ -15,6 +15,7 @@ import ZNotchCore
     private var last = Date.distantPast
 
     func refresh() async {
+        guard !Demo.on else { return }
         guard !loading, Date().timeIntervalSince(last) > 20 else { return }
         loading = true
         reports = await reader.read(); last = Date(); loading = false

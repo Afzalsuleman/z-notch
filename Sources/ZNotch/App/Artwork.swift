@@ -42,7 +42,7 @@ struct ThemeMark: View {
     var theme = Ink.theme
     @ObservedObject private var painter = Painter.shared
     var body: some View {
-        if theme == .dock { BirdMark() } else {
+        if theme == .dock { ZeeMark() } else {
             GeometryReader { g in
                 let shape = RoundedRectangle(cornerRadius: g.size.width * 0.24, style: .continuous)
                 ZStack {
