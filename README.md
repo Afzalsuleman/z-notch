@@ -106,3 +106,8 @@ Data stays in `~/Library/Application Support/Perch` as files only you can read (
     scripts/selftest.sh             # drives the real window and services
     scripts/snapshots.sh <folder>   # renders every screen with sample data
 Model prices live in `Sources/ZNotchCore/Usage.swift`.
+
+## License
+The code is under the [MIT License](LICENSE): use it, change it and share it, also in your own projects, as long as you keep the copyright notice.
+
+The licence does not cover the files in `Assets`. The pictures, the clip and the music of the Harry Potter, Doomsday and Iron Man themes belong to their owners. Leave that folder out when you share your own version; the app works without it.
